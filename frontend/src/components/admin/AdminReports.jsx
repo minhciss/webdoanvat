@@ -279,86 +279,86 @@ export default function AdminReports() {
   };
 
   return (
-    <div className="space-y-6">
-      {/* 1. 4 THẺ TỔNG THU CHI & LỢI NHUẬN (ĐẨY LÊN TRÊN CÙNG ĐỂ ADMIN THẤY ĐẦU TIÊN) */}
+    <div className="space-y-5">
+      {/* 1. 4 THẺ TỔNG THU CHI & LỢI NHUẬN (PHONG CÁCH ĐỒ ÁN SINH VIÊN - BORDER-L-4) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Thẻ 1: Tổng Thu (Doanh Thu) */}
-        <div className="bg-white p-5 rounded-3xl border border-emerald-200/90 shadow-xs space-y-2 relative overflow-hidden bg-gradient-to-br from-white to-emerald-50/40">
+        <div className="bg-white p-4 sm:p-5 rounded-xl border-l-4 border-l-emerald-600 border border-slate-200 shadow-sm space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-black uppercase tracking-wider text-emerald-700">
-              TỔNG THU (DOANH THU)
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-600">
+              Tổng Thu (Doanh Thu)
             </span>
-            <span className="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shadow-2xs">
+            <span className="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center">
               <TrendingUp className="w-4 h-4" />
             </span>
           </div>
-          <div className="text-2xl font-black text-emerald-600">
+          <div className="text-2xl font-bold text-slate-900">
             {periodStats.totalRevenue.toLocaleString('vi-VN')}đ
           </div>
-          <p className="text-[11px] text-stone-500 font-medium">
-            Giá trị trung bình: <span className="font-bold text-stone-700">{periodStats.avgOrderValue.toLocaleString('vi-VN')}đ</span>/đơn
+          <p className="text-xs text-slate-500">
+            Giá trị trung bình: <span className="font-semibold text-slate-700">{periodStats.avgOrderValue.toLocaleString('vi-VN')}đ</span>/đơn
           </p>
         </div>
 
         {/* Thẻ 2: Tổng Chi (Chi Phí Vốn Ước Tính) */}
-        <div className="bg-white p-5 rounded-3xl border border-amber-200/90 shadow-xs space-y-2 relative overflow-hidden bg-gradient-to-br from-white to-amber-50/40">
+        <div className="bg-white p-4 sm:p-5 rounded-xl border-l-4 border-l-amber-500 border border-slate-200 shadow-sm space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-black uppercase tracking-wider text-amber-700">
-              TỔNG CHI (GIÁ VỐN)
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-600">
+              Tổng Chi (Giá Vốn)
             </span>
-            <span className="w-8 h-8 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shadow-2xs">
+            <span className="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center">
               <CreditCard className="w-4 h-4" />
             </span>
           </div>
-          <div className="text-2xl font-black text-amber-600">
+          <div className="text-2xl font-bold text-slate-900">
             {periodStats.totalCost.toLocaleString('vi-VN')}đ
           </div>
-          <p className="text-[11px] text-stone-500 font-medium">Nguyên vật liệu & bao bì (~55%)</p>
+          <p className="text-xs text-slate-500">Nguyên vật liệu & bao bì (~55%)</p>
         </div>
 
         {/* Thẻ 3: Lợi Nhuận Gộp */}
-        <div className="bg-white p-5 rounded-3xl border border-orange-200/90 shadow-xs space-y-2 relative overflow-hidden bg-gradient-to-br from-white to-orange-50/40">
+        <div className="bg-white p-4 sm:p-5 rounded-xl border-l-4 border-l-orange-500 border border-slate-200 shadow-sm space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-black uppercase tracking-wider text-orange-700">
-              LỢI NHUẬN GỘP
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-600">
+              Lợi Nhuận Gộp
             </span>
-            <span className="w-8 h-8 rounded-xl bg-orange-100 text-orange-700 flex items-center justify-center shadow-2xs">
+            <span className="w-8 h-8 rounded-lg bg-orange-100 text-orange-700 flex items-center justify-center">
               <DollarSign className="w-4 h-4" />
             </span>
           </div>
-          <div className="text-2xl font-black text-orange-600">
+          <div className="text-2xl font-bold text-slate-900">
             {periodStats.netProfit.toLocaleString('vi-VN')}đ
           </div>
-          <p className="text-[11px] text-emerald-600 font-bold">Biên lợi nhuận: ~45.0%</p>
+          <p className="text-xs text-emerald-700 font-semibold">Tỷ suất lợi nhuận: ~45.0%</p>
         </div>
 
         {/* Thẻ 4: Số Lượng Hóa Đơn */}
-        <div className="bg-white p-5 rounded-3xl border border-stone-200 shadow-xs space-y-2">
+        <div className="bg-white p-4 sm:p-5 rounded-xl border-l-4 border-l-blue-600 border border-slate-200 shadow-sm space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-black uppercase tracking-wider text-stone-500">
-              SỐ LƯỢNG HÓA ĐƠN
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-600">
+              Số Lượng Hóa Đơn
             </span>
-            <span className="w-8 h-8 rounded-xl bg-stone-100 text-stone-600 flex items-center justify-center shadow-2xs">
+            <span className="w-8 h-8 rounded-lg bg-blue-100 text-blue-700 flex items-center justify-center">
               <ShoppingBag className="w-4 h-4" />
             </span>
           </div>
-          <div className="text-2xl font-black text-stone-900">{periodStats.totalOrders} Đơn</div>
-          <p className="text-[11px] text-emerald-600 font-semibold">
+          <div className="text-2xl font-bold text-slate-900">{periodStats.totalOrders} Đơn</div>
+          <p className="text-xs text-emerald-700 font-semibold">
             {periodStats.completedOrdersCount} đơn đã giao thành công
           </p>
         </div>
       </div>
 
       {/* 2. THANH ĐIỀU HƯỚNG TAB & BỘ CÔNG CỤ NHẬP / XUẤT / IN BÁO CÁO */}
-      <div className="bg-white p-3.5 rounded-3xl border border-stone-200 shadow-xs flex flex-wrap items-center justify-between gap-4">
+      <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-2xs flex flex-wrap items-center justify-between gap-3">
         {/* Nhóm Tabs chuyên đề */}
-        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5">
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
           <button
             onClick={() => setActiveReportTab('period')}
-            className={`px-4 py-2.5 rounded-2xl text-xs font-bold transition whitespace-nowrap flex items-center gap-2 ${
+            className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition whitespace-nowrap flex items-center gap-1.5 ${
               activeReportTab === 'period'
-                ? 'bg-orange-500 text-white shadow-xs'
-                : 'bg-stone-50 text-stone-600 hover:bg-stone-100 border border-stone-200'
+                ? 'bg-orange-600 text-white shadow-2xs'
+                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
             }`}
           >
             <Calendar className="w-4 h-4" />
@@ -367,10 +367,10 @@ export default function AdminReports() {
 
           <button
             onClick={() => setActiveReportTab('quarterly')}
-            className={`px-4 py-2.5 rounded-2xl text-xs font-bold transition whitespace-nowrap flex items-center gap-2 ${
+            className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition whitespace-nowrap flex items-center gap-1.5 ${
               activeReportTab === 'quarterly'
-                ? 'bg-orange-500 text-white shadow-xs'
-                : 'bg-stone-50 text-stone-600 hover:bg-stone-100 border border-stone-200'
+                ? 'bg-orange-600 text-white shadow-2xs'
+                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
             }`}
           >
             <DollarSign className="w-4 h-4" />
@@ -379,10 +379,10 @@ export default function AdminReports() {
 
           <button
             onClick={() => setActiveReportTab('products')}
-            className={`px-4 py-2.5 rounded-2xl text-xs font-bold transition whitespace-nowrap flex items-center gap-2 ${
+            className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition whitespace-nowrap flex items-center gap-1.5 ${
               activeReportTab === 'products'
-                ? 'bg-orange-500 text-white shadow-xs'
-                : 'bg-stone-50 text-stone-600 hover:bg-stone-100 border border-stone-200'
+                ? 'bg-orange-600 text-white shadow-2xs'
+                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
             }`}
           >
             <PieChart className="w-4 h-4" />
@@ -391,10 +391,10 @@ export default function AdminReports() {
 
           <button
             onClick={() => setActiveReportTab('search')}
-            className={`px-4 py-2.5 rounded-2xl text-xs font-bold transition whitespace-nowrap flex items-center gap-2 ${
+            className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition whitespace-nowrap flex items-center gap-1.5 ${
               activeReportTab === 'search'
-                ? 'bg-orange-500 text-white shadow-xs'
-                : 'bg-stone-50 text-stone-600 hover:bg-stone-100 border border-stone-200'
+                ? 'bg-orange-600 text-white shadow-2xs'
+                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
             }`}
           >
             <Filter className="w-4 h-4" />
@@ -413,28 +413,28 @@ export default function AdminReports() {
           />
           <button
             onClick={() => fileInputRef.current?.click()}
-            className="px-3.5 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded-2xl text-xs font-bold transition flex items-center gap-1.5 border border-emerald-200"
+            className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 rounded-lg text-xs font-medium transition flex items-center gap-1.5 shadow-2xs"
             title="Nhập dữ liệu món ăn từ Excel"
           >
-            <Upload className="w-4 h-4 text-emerald-600" />
+            <Upload className="w-3.5 h-3.5 text-slate-600" />
             <span>Nhập File Excel</span>
           </button>
 
           <button
             onClick={handleExportExcel}
-            className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl text-xs font-bold transition flex items-center gap-1.5 shadow-xs"
+            className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-medium transition flex items-center gap-1.5 shadow-2xs"
             title="Xuất báo cáo tài chính đầy đủ ra Excel"
           >
-            <FileSpreadsheet className="w-4 h-4" />
+            <FileSpreadsheet className="w-3.5 h-3.5" />
             <span>Xuất Báo Cáo Excel</span>
           </button>
 
           <button
             onClick={() => window.print()}
-            className="px-3.5 py-2 bg-stone-900 hover:bg-stone-800 text-white rounded-2xl text-xs font-bold transition flex items-center gap-1.5 shadow-xs"
+            className="px-3 py-1.5 bg-slate-800 hover:bg-slate-900 text-white rounded-lg text-xs font-medium transition flex items-center gap-1.5 shadow-2xs"
             title="In ấn hoặc lưu báo cáo PDF"
           >
-            <Printer className="w-4 h-4 text-orange-400" />
+            <Printer className="w-3.5 h-3.5 text-amber-300" />
             <span>In Báo Cáo / Xuất PDF</span>
           </button>
         </div>
@@ -444,10 +444,10 @@ export default function AdminReports() {
       {/* 1. DOANH THU THEO KHOẢNG THỜI GIAN */}
       {/* ================================================================= */}
       {activeReportTab === 'period' && (
-        <div className="space-y-6">
+        <div className="space-y-5">
 
           {/* Thanh lọc mốc thời gian */}
-          <div className="bg-white p-5 rounded-3xl border border-stone-200 shadow-xs flex flex-wrap items-center justify-between gap-4">
+          <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-4 flex-wrap">
               <div className="flex items-center gap-2">
                 <label className="text-xs font-bold text-stone-600">Từ ngày:</label>

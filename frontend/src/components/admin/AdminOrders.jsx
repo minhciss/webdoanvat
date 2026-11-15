@@ -87,7 +87,7 @@ export default function AdminOrders() {
   return (
     <div className="space-y-6">
       {/* Top Filter Tabs & Search & Nút Chuyển Chế Độ Main-Sub */}
-      <div className="bg-white p-5 rounded-3xl border border-stone-200 shadow-xs space-y-4">
+      <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs space-y-3">
         <div className="flex items-center justify-between flex-wrap gap-3">
           {/* Status Tab buttons */}
           <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
@@ -158,7 +158,7 @@ export default function AdminOrders() {
       {/* 1. CHẾ ĐỘ BẢNG DANH SÁCH (MẶC ĐỊNH - GIỐNG CŨ) */}
       {/* ================================================================= */}
       {layoutMode === 'table' ? (
-        <div className="bg-white rounded-3xl border border-stone-200 shadow-xs overflow-hidden">
+        <div className="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="bg-stone-50 border-b border-stone-200 text-stone-500 uppercase font-black tracking-wider text-[10px]">
@@ -309,7 +309,7 @@ export default function AdminOrders() {
         /* ================================================================= */
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* CỘT TRÁI: MAIN FORM (MASTER) - RỘNG 2/3 KHUNG HÌNH (8/12) */}
-          <div className="lg:col-span-8 bg-white rounded-3xl border border-stone-200 shadow-xs overflow-hidden">
+          <div className="lg:col-span-8 bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
             <div className="p-4 border-b border-stone-100 flex items-center justify-between bg-stone-50/50">
               <div className="flex items-center gap-2">
                 <span className="text-[10px] font-black uppercase text-orange-600 tracking-wider bg-orange-100/70 px-2 py-0.5 rounded-lg">
@@ -427,7 +427,7 @@ export default function AdminOrders() {
           </div>
 
           {/* CỘT PHẢI: SUB FORM (DETAIL) - RỘNG 1/3 KHUNG HÌNH (4/12) */}
-          <div className="lg:col-span-4 bg-white rounded-3xl border border-stone-200 shadow-xs overflow-hidden sticky top-20">
+          <div className="lg:col-span-4 bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden sticky top-20">
             {activeSubOrder ? (
               <div className="p-5 space-y-4">
                 <div className="flex items-center justify-between border-b border-stone-100 pb-3">
@@ -595,8 +595,8 @@ export default function AdminOrders() {
       {/* MODAL XEM CHI TIẾT ĐƠN HÀNG (KHI ẤN VÔ CON MẮT) */}
       {/* ================================================================= */}
       {viewingOrder && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/60 backdrop-blur-xs">
-          <div className="bg-white rounded-3xl p-6 max-w-lg w-full max-h-[90vh] overflow-y-auto space-y-4 shadow-2xl relative text-xs">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60">
+          <div className="bg-white rounded-xl p-5 max-w-lg w-full max-h-[90vh] overflow-y-auto space-y-4 shadow-xl relative text-xs">
             <button
               onClick={() => setViewingOrder(null)}
               className="absolute top-4 right-4 w-8 h-8 rounded-full hover:bg-stone-100 flex items-center justify-center text-stone-400"
@@ -691,8 +691,8 @@ export default function AdminOrders() {
       {/* MODAL IN HÓA ĐƠN BÁN LẺ CHUẨN IN VÀ XUẤT PDF (WINDOW.PRINT) */}
       {/* ================================================================= */}
       {printingOrder && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/60 backdrop-blur-xs">
-          <div className="bg-white rounded-3xl p-6 max-w-md w-full shadow-2xl relative text-xs space-y-4 max-h-[95vh] overflow-y-auto">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60">
+          <div className="bg-white rounded-xl p-5 max-w-md w-full shadow-xl relative text-xs space-y-4 max-h-[95vh] overflow-y-auto">
             <button
               onClick={() => setPrintingOrder(null)}
               className="absolute top-4 right-4 w-8 h-8 rounded-full hover:bg-stone-100 flex items-center justify-center text-stone-400"
@@ -779,8 +779,8 @@ export default function AdminOrders() {
 
       {/* Cancel Order Modal */}
       {cancelModalOrder && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/60 backdrop-blur-xs">
-          <div className="bg-white rounded-3xl p-6 max-w-sm w-full space-y-4 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60">
+          <div className="bg-white rounded-xl p-5 max-w-sm w-full space-y-4 shadow-xl">
             <h3 className="font-black text-stone-900 text-sm">
               Hủy Đơn Hàng #{cancelModalOrder.id}
             </h3>
