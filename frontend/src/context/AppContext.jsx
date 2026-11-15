@@ -264,6 +264,17 @@ export function AppProvider({ children }) {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  // GrabFood Quick Customization Modal State (Bấm vào dấu + mở tùy chọn setting món ăn / nước)
+  const [customizingProduct, setCustomizingProduct] = useState(null);
+
+  const openQuickCustomize = (product) => {
+    setCustomizingProduct(product);
+  };
+
+  const closeQuickCustomize = () => {
+    setCustomizingProduct(null);
+  };
+
   // Browser History & URL Hash Synchronization (Back / Forward Button & F5 Support)
   const isPopStateRef = useRef(false);
   const isInitialMountRef = useRef(true);
@@ -377,15 +388,18 @@ export function AppProvider({ children }) {
   }, [orders]);
 
   // Cart Operations
-  const addToCart = (product, spiceLevel = 'Cay vừa', quantity = 1) => {
+  const addToCart = (product, spiceLevel = 'Cay vừa', quantity = 1, extraPrice = 0) => {
     if (product.stock <= 0) {
       showToast('Sản phẩm đã hết hàng trong kho!', 'error');
       return;
     }
 
+    const effectivePrice = (product.price || 0) + (Number(extraPrice) || 0);
+    const itemProduct = extraPrice > 0 ? { ...product, price: effectivePrice } : product;
+
     setCart((prevCart) => {
       const existingIndex = prevCart.findIndex(
-        (item) => item.product.id === product.id && item.spiceLevel === spiceLevel
+        (item) => item.product.id === product.id && item.spiceLevel === spiceLevel && item.product.price === effectivePrice
       );
 
       if (existingIndex > -1) {
@@ -401,8 +415,8 @@ export function AppProvider({ children }) {
         return [
           ...prevCart,
           {
-            cartItemId: `${product.id}-${spiceLevel}-${Date.now()}`,
-            product,
+            cartItemId: `${product.id}-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+            product: itemProduct,
             spiceLevel,
             quantity: Math.min(quantity, product.stock),
           },
@@ -987,6 +1001,9 @@ export function AppProvider({ children }) {
         selectedProduct,
         setSelectedProduct,
         viewProductDetail,
+        customizingProduct,
+        openQuickCustomize,
+        closeQuickCustomize,
         isCartDrawerOpen,
         setIsCartDrawerOpen,
         reviews,

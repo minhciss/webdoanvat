@@ -9,6 +9,7 @@ import CheckoutView from './components/CheckoutView';
 import OrderTrackingView from './components/OrderTrackingView';
 import ProfileView from './components/ProfileView';
 import ProductDetailView from './components/ProductDetailView';
+import QuickCustomizeModal from './components/QuickCustomizeModal';
 import CartDrawer from './components/CartDrawer';
 import AuthModal from './components/AuthModal';
 import Footer from './components/Footer';
@@ -93,8 +94,8 @@ function MainApp() {
         )}
       </main>
 
-      {/* Product Detail Modal */}
-
+      {/* GrabFood Quick Customization Modal */}
+      <QuickCustomizeModal />
 
       {/* Mini Cart Fly-out Drawer */}
       <CartDrawer />

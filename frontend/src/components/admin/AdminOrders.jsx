@@ -308,21 +308,21 @@ export default function AdminOrders() {
         /* 2. CHẾ ĐỘ THIẾT KẾ MAIN-SUB FORM (MASTER-DETAIL ĐỂ DEMO CHO CÔ) */
         /* ================================================================= */
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* CỘT TRÁI: MAIN FORM (MASTER) */}
-          <div className="lg:col-span-5 bg-white rounded-3xl border border-stone-200 shadow-xs overflow-hidden">
+          {/* CỘT TRÁI: MAIN FORM (MASTER) - RỘNG 2/3 KHUNG HÌNH (8/12) */}
+          <div className="lg:col-span-8 bg-white rounded-3xl border border-stone-200 shadow-xs overflow-hidden">
             <div className="p-4 border-b border-stone-100 flex items-center justify-between bg-stone-50/50">
-              <div>
-                <span className="text-[10px] font-black uppercase text-orange-600 tracking-wider">
+              <div className="flex items-center gap-2">
+                <span className="text-[10px] font-black uppercase text-orange-600 tracking-wider bg-orange-100/70 px-2 py-0.5 rounded-lg">
                   MAIN FORM (MASTER)
                 </span>
                 <h3 className="text-xs font-black text-stone-900">Danh Sách Hóa Đơn / Đơn Hàng</h3>
               </div>
-              <span className="text-[11px] font-bold text-stone-500 bg-white px-2 py-0.5 rounded-lg border border-stone-200">
-                {filteredOrders.length} đơn
+              <span className="text-[11px] font-bold text-stone-500 bg-white px-2.5 py-0.5 rounded-lg border border-stone-200">
+                {filteredOrders.length} đơn hàng
               </span>
             </div>
 
-            <div className="divide-y divide-stone-100 max-h-[650px] overflow-y-auto">
+            <div className="divide-y divide-stone-100 max-h-[700px] overflow-y-auto">
               {filteredOrders.length === 0 ? (
                 <div className="p-8 text-center text-stone-400 text-xs">
                   Không tìm thấy đơn hàng nào!
@@ -334,17 +334,18 @@ export default function AdminOrders() {
                     <div
                       key={ord.id}
                       onClick={() => setSelectedOrderForSubForm(ord)}
-                      className={`p-4 cursor-pointer transition flex items-center justify-between ${
+                      className={`p-4 cursor-pointer transition space-y-2.5 ${
                         isSelected
                           ? 'bg-orange-50/70 border-l-4 border-orange-500 shadow-xs'
-                          : 'hover:bg-stone-50'
+                          : 'hover:bg-stone-50/80'
                       }`}
                     >
-                      <div className="space-y-1">
-                        <div className="flex items-center gap-2">
-                          <span className="font-black text-xs text-stone-900">#{ord.id}</span>
+                      {/* Hàng 1: Mã đơn, Trạng thái đơn, Phương thức TT, Tổng tiền */}
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-black text-sm text-stone-900">#{ord.id}</span>
                           <span
-                            className={`text-[9px] font-bold px-2 py-0.5 rounded-full ${
+                            className={`text-[10px] font-extrabold px-2.5 py-0.5 rounded-full uppercase ${
                               ord.status === 'completed'
                                 ? 'bg-emerald-100 text-emerald-800'
                                 : ord.status === 'cancelled'
@@ -356,20 +357,67 @@ export default function AdminOrders() {
                                 : 'bg-amber-100 text-amber-800'
                             }`}
                           >
-                            {ord.status}
+                            {ord.status === 'completed'
+                              ? 'Đã Hoàn Tất'
+                              : ord.status === 'shipping'
+                              ? 'Đang Ship'
+                              : ord.status === 'confirmed'
+                              ? 'Bếp Đang Làm'
+                              : ord.status === 'cancelled'
+                              ? 'Đã Hủy'
+                              : 'Chờ Duyệt'}
+                          </span>
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-stone-100 text-stone-700 uppercase flex items-center gap-1 border border-stone-200/60">
+                            <CreditCard className="w-3 h-3 text-stone-400" />
+                            {ord.paymentMethod || 'VIETQR'}
+                            <span
+                              className={`ml-1 text-[9px] font-extrabold px-1.5 py-0.2 rounded ${
+                                ord.paymentStatus === 'paid'
+                                  ? 'bg-emerald-100 text-emerald-700'
+                                  : 'bg-amber-100 text-amber-700'
+                              }`}
+                            >
+                              {ord.paymentStatus === 'paid' ? 'Đã TT' : 'Thu tiền'}
+                            </span>
                           </span>
                         </div>
-                        <p className="text-xs font-bold text-stone-700">{ord.customerName}</p>
-                        <p className="text-[10px] text-stone-400">{ord.orderDate || 'Hôm nay'}</p>
+
+                        <div className="text-right">
+                          <span className="text-sm font-black text-orange-600">
+                            {ord.totalAmount?.toLocaleString('vi-VN')}đ
+                          </span>
+                        </div>
                       </div>
 
-                      <div className="text-right space-y-1">
-                        <span className="text-xs font-black text-stone-900 block">
-                          {ord.totalAmount?.toLocaleString('vi-VN')}đ
-                        </span>
-                        <span className="text-[10px] text-stone-500 block">
-                          {ord.items?.length || 1} món
-                        </span>
+                      {/* Hàng 2: Thời gian đặt & Tóm tắt danh sách món ăn */}
+                      <div className="flex items-center justify-between gap-4 text-xs">
+                        <div className="flex items-center gap-2 text-stone-700 min-w-0">
+                          <ShoppingBag className="w-3.5 h-3.5 text-orange-500 shrink-0" />
+                          <span className="font-bold text-stone-800 shrink-0 text-[11px]">
+                            {ord.items?.length || 1} món:
+                          </span>
+                          <span className="text-stone-600 text-[11px] truncate">
+                            {ord.items?.map((it) => `${it.name} (x${it.quantity})`).join(', ') || 'Chi tiết đơn'}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center gap-1 text-[11px] text-stone-400 shrink-0">
+                          <Clock className="w-3.5 h-3.5 text-stone-400" />
+                          <span>{ord.orderDate || '2026-10-30 15:52'}</span>
+                        </div>
+                      </div>
+
+                      {/* Hàng 3: Địa chỉ nhận hàng & Ghi chú (Không hiển thị tên khách) */}
+                      <div className="flex items-center justify-between gap-2 text-[11px] pt-0.5 text-stone-500 border-t border-stone-100/80">
+                        <div className="flex items-center gap-1.5 truncate">
+                          <MapPin className="w-3 h-3 text-stone-400 shrink-0" />
+                          <span className="truncate">{ord.shippingAddress || 'Nhận tại cửa hàng'}</span>
+                        </div>
+                        {ord.note && (
+                          <span className="shrink-0 bg-orange-50 text-orange-700 px-2 py-0.5 rounded text-[10px] font-semibold border border-orange-100">
+                            Ghi chú: "{ord.note}"
+                          </span>
+                        )}
                       </div>
                     </div>
                   );
@@ -378,110 +426,132 @@ export default function AdminOrders() {
             </div>
           </div>
 
-          {/* CỘT PHẢI: SUB FORM (DETAIL) */}
-          <div className="lg:col-span-7 bg-white rounded-3xl border border-stone-200 shadow-xs overflow-hidden sticky top-20">
+          {/* CỘT PHẢI: SUB FORM (DETAIL) - RỘNG 1/3 KHUNG HÌNH (4/12) */}
+          <div className="lg:col-span-4 bg-white rounded-3xl border border-stone-200 shadow-xs overflow-hidden sticky top-20">
             {activeSubOrder ? (
-              <div className="p-6 space-y-5">
-                <div className="flex items-center justify-between border-b border-stone-100 pb-4">
+              <div className="p-5 space-y-4">
+                <div className="flex items-center justify-between border-b border-stone-100 pb-3">
                   <div>
-                    <span className="text-[10px] font-black uppercase text-blue-600 tracking-wider">
+                    <span className="text-[10px] font-black uppercase text-blue-600 tracking-wider bg-blue-50 px-2 py-0.5 rounded-lg">
                       SUB FORM (DETAIL)
                     </span>
-                    <h3 className="text-base font-black text-stone-900">
-                      Chi Tiết Đơn Hàng #{activeSubOrder.id}
+                    <h3 className="text-sm font-black text-stone-900 mt-1">
+                      Chi Tiết Đơn #{activeSubOrder.id}
                     </h3>
                   </div>
 
                   <button
                     onClick={() => triggerPrintReceipt(activeSubOrder)}
-                    className="px-3 py-1.5 bg-stone-900 hover:bg-stone-800 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-xs"
+                    className="p-2 bg-stone-900 hover:bg-stone-800 text-white rounded-xl text-xs font-bold transition flex items-center gap-1 shadow-xs"
+                    title="In Hóa Đơn / Xuất PDF"
                   >
                     <Printer className="w-3.5 h-3.5 text-orange-400" />
-                    <span>In Hóa Đơn / Xuất PDF</span>
+                    <span className="text-[10px]">In PDF</span>
                   </button>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3 text-xs p-3.5 bg-stone-50 rounded-2xl border border-stone-200">
-                  <div>
-                    <span className="text-[10px] text-stone-400 font-bold block">Khách Nhận:</span>
-                    <p className="font-bold text-stone-800">{activeSubOrder.customerName}</p>
-                    <p className="text-stone-500 text-[11px]">{activeSubOrder.customerPhone}</p>
-                  </div>
-                  <div>
-                    <span className="text-[10px] text-stone-400 font-bold block">Địa Chỉ Giao:</span>
-                    <p className="font-medium text-stone-700 text-[11px] leading-tight">
-                      {activeSubOrder.shippingAddress}
-                    </p>
-                  </div>
-                  {activeSubOrder.note && (
-                    <div className="col-span-2 text-[11px] bg-orange-50 p-2 rounded-xl text-orange-700 font-medium">
-                      Ghi chú: "{activeSubOrder.note}"
-                    </div>
-                  )}
-                </div>
-
+                {/* 1. DANH SÁCH MÓN ĂN TRONG ĐƠN (ĐƯA LÊN TRÊN THEO YÊU CẦU) */}
                 <div className="space-y-2">
-                  <span className="text-xs font-black text-stone-800 block">
-                    Danh Sách Món Ăn Trong Đơn ({activeSubOrder.items?.length || 0} món):
-                  </span>
-                  <div className="border border-stone-200 rounded-2xl overflow-hidden">
-                    <table className="w-full text-left text-xs">
-                      <thead className="bg-stone-50 border-b border-stone-200 text-[10px] font-bold text-stone-500">
-                        <tr>
-                          <th className="py-2.5 px-3">Tên Món</th>
-                          <th className="py-2.5 px-3 text-center">Cấp Độ Cay</th>
-                          <th className="py-2.5 px-3 text-center">Số Lượng</th>
-                          <th className="py-2.5 px-3 text-right">Đơn Giá</th>
-                          <th className="py-2.5 px-3 text-right">Thành Tiền</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-stone-100 text-stone-700">
-                        {activeSubOrder.items?.map((item, idx) => (
-                          <tr key={idx} className="hover:bg-stone-50/50">
-                            <td className="py-2.5 px-3 font-bold text-stone-900">{item.name}</td>
-                            <td className="py-2.5 px-3 text-center">
-                              <span className="text-[9px] bg-orange-100 text-orange-700 font-bold px-1.5 py-0.5 rounded">
-                                {item.spiceLevel}
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-black text-stone-800">
+                      Danh Sách Món Ăn ({activeSubOrder.items?.length || 0} món):
+                    </span>
+                    <span className="text-[10px] text-stone-400 font-semibold">SL & Đơn giá</span>
+                  </div>
+                  <div className="border border-stone-200 rounded-2xl overflow-hidden bg-white">
+                    <div className="divide-y divide-stone-100 max-h-[260px] overflow-y-auto">
+                      {activeSubOrder.items?.map((item, idx) => (
+                        <div
+                          key={idx}
+                          className="p-2.5 hover:bg-stone-50/70 flex items-center justify-between text-xs transition"
+                        >
+                          <div className="space-y-0.5 pr-2">
+                            <p className="font-bold text-stone-900 leading-tight">{item.name}</p>
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              {item.spiceLevel && (
+                                <span className="text-[9px] bg-orange-100 text-orange-700 font-bold px-1.5 py-0.2 rounded">
+                                  {item.spiceLevel}
+                                </span>
+                              )}
+                              <span className="text-[10px] text-stone-400">
+                                {item.price?.toLocaleString('vi-VN')}đ
                               </span>
-                            </td>
-                            <td className="py-2.5 px-3 text-center font-bold">x{item.quantity}</td>
-                            <td className="py-2.5 px-3 text-right text-stone-500">
-                              {item.price?.toLocaleString('vi-VN')}đ
-                            </td>
-                            <td className="py-2.5 px-3 text-right font-black text-stone-900">
+                            </div>
+                          </div>
+                          <div className="text-right shrink-0">
+                            <span className="text-[10px] font-bold text-stone-600 block">
+                              x{item.quantity}
+                            </span>
+                            <span className="font-black text-xs text-stone-900">
                               {(item.price * item.quantity).toLocaleString('vi-VN')}đ
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                            </span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 </div>
 
-                <div className="bg-stone-50 p-4 rounded-2xl border border-stone-200 space-y-1.5 text-xs text-stone-600">
-                  <div className="flex justify-between">
+                {/* 2. KHỐI TỔNG TIỀN THANH TOÁN (ĐƯA XUỐNG DƯỚI DANH SÁCH MÓN ĂN) */}
+                <div className="bg-gradient-to-br from-orange-50/80 to-amber-50/50 p-3.5 rounded-2xl border border-orange-200/80 space-y-1.5 text-xs">
+                  <div className="flex justify-between text-stone-600 text-[11px]">
+                    <span>Tạm tính tiền món:</span>
+                    <span className="font-semibold">
+                      {activeSubOrder.items
+                        ?.reduce((sum, it) => sum + it.price * it.quantity, 0)
+                        ?.toLocaleString('vi-VN')}đ
+                    </span>
+                  </div>
+                  <div className="flex justify-between text-stone-600 text-[11px]">
                     <span>Phí vận chuyển:</span>
-                    <span>{activeSubOrder.shippingFee?.toLocaleString('vi-VN')}đ</span>
+                    <span className="font-semibold">
+                      {activeSubOrder.shippingFee?.toLocaleString('vi-VN')}đ
+                    </span>
                   </div>
                   {activeSubOrder.discountAmount > 0 && (
-                    <div className="flex justify-between text-emerald-600 font-bold">
-                      <span>Mã giảm giá ({activeSubOrder.voucherCode}):</span>
+                    <div className="flex justify-between text-emerald-600 font-bold text-[11px]">
+                      <span>Mã giảm ({activeSubOrder.voucherCode}):</span>
                       <span>-{activeSubOrder.discountAmount?.toLocaleString('vi-VN')}đ</span>
                     </div>
                   )}
-                  <div className="flex justify-between text-sm font-black text-stone-900 pt-2 border-t border-stone-200">
-                    <span>Tổng Tiền Thanh Toán:</span>
-                    <span className="text-orange-600 text-base">
+                  <div className="flex justify-between items-center text-xs font-black text-stone-900 pt-2 border-t border-orange-200/60">
+                    <div className="flex items-center gap-1">
+                      <span>Tổng Tiền:</span>
+                      <span className="text-[9px] font-bold px-1.5 py-0.2 rounded-full bg-orange-100 text-orange-800 uppercase">
+                        {activeSubOrder.paymentMethod || 'VIETQR'}
+                      </span>
+                    </div>
+                    <span className="text-orange-600 text-sm font-black">
                       {activeSubOrder.totalAmount?.toLocaleString('vi-VN')}đ
                     </span>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2 pt-1">
+                {/* 3. THÔNG TIN KHÁCH HÀNG & GIAO NHẬN (Ở DƯỚI) */}
+                <div className="space-y-1.5 text-xs p-3 bg-stone-50 rounded-2xl border border-stone-200">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] text-stone-400 font-bold">Khách Nhận:</span>
+                    <span className="font-bold text-stone-800 text-[11px]">
+                      {activeSubOrder.customerName} - {activeSubOrder.customerPhone}
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-stone-600 leading-tight">
+                    <span className="text-[10px] text-stone-400 font-bold block">Địa Chỉ:</span>
+                    {activeSubOrder.shippingAddress}
+                  </div>
+                  {activeSubOrder.note && (
+                    <div className="text-[10px] bg-orange-50 p-1.5 rounded-xl text-orange-700 font-medium border border-orange-100">
+                      Ghi chú: "{activeSubOrder.note}"
+                    </div>
+                  )}
+                </div>
+
+                {/* 4. CÁC NÚT THAO TÁC QUY TRÌNH */}
+                <div className="space-y-2 pt-1">
                   {activeSubOrder.status === 'pending' && (
                     <button
                       onClick={() => handleNextStatus(activeSubOrder)}
-                      className="flex-1 py-2.5 bg-orange-500 hover:bg-orange-600 text-white rounded-xl font-bold text-xs shadow-xs transition"
+                      className="w-full py-2.5 bg-orange-500 hover:bg-orange-600 text-white rounded-xl font-bold text-xs shadow-xs transition"
                     >
                       Duyệt Đơn Vào Bếp ➔
                     </button>
@@ -489,7 +559,7 @@ export default function AdminOrders() {
                   {activeSubOrder.status === 'confirmed' && (
                     <button
                       onClick={() => handleNextStatus(activeSubOrder)}
-                      className="flex-1 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold text-xs shadow-xs transition"
+                      className="w-full py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold text-xs shadow-xs transition"
                     >
                       Bàn Giao Cho Shipper ➔
                     </button>
@@ -497,7 +567,7 @@ export default function AdminOrders() {
                   {activeSubOrder.status === 'shipping' && (
                     <button
                       onClick={() => handleNextStatus(activeSubOrder)}
-                      className="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-xs shadow-xs transition"
+                      className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-xs shadow-xs transition"
                     >
                       Xác Nhận Đã Giao Thành Công ✓
                     </button>
@@ -505,7 +575,7 @@ export default function AdminOrders() {
                   {['pending', 'confirmed'].includes(activeSubOrder.status) && (
                     <button
                       onClick={() => setCancelModalOrder(activeSubOrder)}
-                      className="px-4 py-2.5 bg-stone-100 hover:bg-red-50 text-stone-600 hover:text-red-600 rounded-xl font-bold text-xs transition"
+                      className="w-full py-2 bg-stone-100 hover:bg-red-50 text-stone-600 hover:text-red-600 rounded-xl font-bold text-xs transition"
                     >
                       Hủy Đơn Này
                     </button>
@@ -547,25 +617,12 @@ export default function AdminOrders() {
               </button>
             </div>
 
-            {/* Recipient box */}
-            <div className="p-3.5 bg-stone-50 rounded-2xl border border-stone-200 space-y-1.5">
-              <p className="font-bold text-stone-800">
-                👤 {viewingOrder.customerName} - 📞 {viewingOrder.customerPhone}
-              </p>
-              <p className="text-stone-500">📍 {viewingOrder.shippingAddress}</p>
-              {viewingOrder.note && (
-                <p className="text-orange-700 bg-orange-50 p-2 rounded-lg font-medium text-[11px]">
-                  Ghi chú bếp: "{viewingOrder.note}"
-                </p>
-              )}
-            </div>
-
-            {/* Items list */}
+            {/* 1. DANH SÁCH MÓN ĂN TRONG ĐƠN (ĐƯA LÊN TRÊN THEO YÊU CẦU) */}
             <div>
               <span className="font-bold text-stone-800 block mb-2">
                 Các món trong đơn ({viewingOrder.items?.length}):
               </span>
-              <div className="space-y-2">
+              <div className="space-y-2 max-h-[260px] overflow-y-auto">
                 {viewingOrder.items?.map((item, idx) => (
                   <div
                     key={idx}
@@ -585,11 +642,11 @@ export default function AdminOrders() {
               </div>
             </div>
 
-            {/* Calculation */}
-            <div className="border-t border-stone-200 pt-3 space-y-1.5 text-stone-600">
-              <div className="flex justify-between">
+            {/* 2. PHẦN TỔNG TIỀN (ĐƯA XUỐNG DƯỚI DANH SÁCH MÓN ĂN) */}
+            <div className="bg-stone-50 p-4 rounded-2xl border border-stone-200 space-y-2">
+              <div className="flex justify-between text-stone-600">
                 <span>Phí giao hàng:</span>
-                <span>{viewingOrder.shippingFee?.toLocaleString('vi-VN')}đ</span>
+                <span className="font-semibold">{viewingOrder.shippingFee?.toLocaleString('vi-VN')}đ</span>
               </div>
               {viewingOrder.discountAmount > 0 && (
                 <div className="flex justify-between text-emerald-600 font-bold">
@@ -597,12 +654,25 @@ export default function AdminOrders() {
                   <span>-{viewingOrder.discountAmount?.toLocaleString('vi-VN')}đ</span>
                 </div>
               )}
-              <div className="flex justify-between text-sm font-black text-stone-900 pt-2 border-t border-stone-100">
+              <div className="flex justify-between items-center text-sm font-black text-stone-900 pt-2 border-t border-stone-200">
                 <span>Tổng tiền:</span>
-                <span className="text-orange-600">
+                <span className="text-orange-600 text-lg">
                   {viewingOrder.totalAmount?.toLocaleString('vi-VN')}đ
                 </span>
               </div>
+            </div>
+
+            {/* 3. THÔNG TIN KHÁCH HÀNG (Ở DƯỚI CÙNG) */}
+            <div className="p-3.5 bg-stone-50 rounded-2xl border border-stone-200 space-y-1.5">
+              <p className="font-bold text-stone-800">
+                👤 {viewingOrder.customerName} - 📞 {viewingOrder.customerPhone}
+              </p>
+              <p className="text-stone-500">📍 {viewingOrder.shippingAddress}</p>
+              {viewingOrder.note && (
+                <p className="text-orange-700 bg-orange-50 p-2 rounded-lg font-medium text-[11px]">
+                  Ghi chú bếp: "{viewingOrder.note}"
+                </p>
+              )}
             </div>
 
             <div className="pt-2">

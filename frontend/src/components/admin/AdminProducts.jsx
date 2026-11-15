@@ -171,7 +171,7 @@ export default function AdminProducts() {
           className="w-full md:w-auto px-5 py-2.5 bg-orange-500 hover:bg-orange-600 text-white font-bold text-xs rounded-xl shadow-md transition flex items-center justify-center gap-2"
         >
           <Plus className="w-4 h-4 stroke-[2.5]" />
-          <span>Thêm Món Ăn Mới</span>
+          <span>+ Thêm Món Vào Cửa Hàng</span>
         </button>
       </div>
 
@@ -310,19 +310,68 @@ export default function AdminProducts() {
               <X className="w-5 h-5" />
             </button>
 
-            <h3 className="text-base font-black text-stone-900">
-              {editingProduct ? 'Chỉnh Sửa Thông Tin Món Ăn' : 'Thêm Món Ăn Mới Vào Thực Đơn'}
-            </h3>
+            <div className="flex items-center gap-2">
+              <span className="text-[10px] font-black uppercase text-orange-600 bg-orange-100 px-2 py-0.5 rounded-lg">
+                GRABFOOD SETTING
+              </span>
+              <h3 className="text-base font-black text-stone-900">
+                {editingProduct ? 'Chỉnh Sửa Thông Tin Món' : 'Thêm Món Mới Vào Cửa Hàng'}
+              </h3>
+            </div>
 
             <form onSubmit={handleSaveProduct} className="space-y-3.5 text-xs">
+              {/* PHÂN CHIA LOẠI SẢN PHẨM: MÓN ĂN VÀ NƯỚC (THEO YÊU CẦU GRABFOOD) */}
               <div>
-                <label className="block font-bold text-stone-700 mb-1">Tên món ăn *</label>
+                <label className="block font-bold text-stone-700 mb-1.5">
+                  Loại sản phẩm (Setting GrabFood) *
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (formCat === 'tra-sua-nuoc' || formCat === 'che-trang-mieng') {
+                        setFormCat('banh-trang');
+                      }
+                    }}
+                    className={`p-2.5 rounded-2xl border font-bold text-xs flex items-center justify-center gap-2 transition ${
+                      formCat !== 'tra-sua-nuoc' && formCat !== 'che-trang-mieng'
+                        ? 'bg-orange-500 text-white border-orange-500 shadow-xs'
+                        : 'bg-stone-50 text-stone-600 border-stone-200 hover:bg-stone-100'
+                    }`}
+                  >
+                    <span>🍜 Món Ăn (Bánh tráng, đồ chiên)</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (formCat !== 'tra-sua-nuoc' && formCat !== 'che-trang-mieng') {
+                        setFormCat('tra-sua-nuoc');
+                      }
+                    }}
+                    className={`p-2.5 rounded-2xl border font-bold text-xs flex items-center justify-center gap-2 transition ${
+                      formCat === 'tra-sua-nuoc' || formCat === 'che-trang-mieng'
+                        ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
+                        : 'bg-stone-50 text-stone-600 border-stone-200 hover:bg-stone-100'
+                    }`}
+                  >
+                    <span>🥤 Nước & Đồ Uống (Trà sữa, chè)</span>
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-bold text-stone-700 mb-1">Tên món *</label>
                 <input
                   type="text"
                   required
                   value={formName}
                   onChange={(e) => setFormName(e.target.value)}
-                  placeholder="Ví dụ: Bánh Tráng Cuốn Sốt Trứng Muối"
+                  placeholder={
+                    formCat === 'tra-sua-nuoc' || formCat === 'che-trang-mieng'
+                      ? 'Ví dụ: Trà Sữa Ô Long Lài Nướng Trân Châu'
+                      : 'Ví dụ: Bánh Tráng Cuốn Sốt Trứng Muối'
+                  }
                   className="w-full p-2.5 bg-stone-50 rounded-xl border border-stone-200 outline-none focus:border-orange-500 font-medium"
                 />
               </div>
@@ -391,31 +440,70 @@ export default function AdminProducts() {
                 </span>
               </div>
 
-              {/* Spice levels checkboxes */}
-              <div>
-                <label className="block font-bold text-stone-700 mb-1">
-                  Cấp độ cay hỗ trợ:
-                </label>
-                <div className="grid grid-cols-2 gap-2">
-                  {SPICE_LEVELS.map((sp) => (
-                    <button
-                      type="button"
-                      key={sp.id}
-                      onClick={() => toggleSpiceInForm(sp.label)}
-                      className={`p-2 rounded-xl border text-left flex items-center justify-between transition ${
-                        formSpices.includes(sp.label)
-                          ? 'bg-orange-500 text-white border-orange-600 font-bold'
-                          : 'bg-stone-50 text-stone-700 border-stone-200'
-                      }`}
-                    >
-                      <span>
-                        {sp.icon} {sp.label}
-                      </span>
-                      {formSpices.includes(sp.label) && <Check className="w-3.5 h-3.5" />}
-                    </button>
-                  ))}
+              {/* SETTING CHIA RA 2 CÁI: MÓN ĂN VÀ NƯỚC (GRABFOOD STYLE) */}
+              {formCat !== 'tra-sua-nuoc' && formCat !== 'che-trang-mieng' ? (
+                /* 1. SETTING DÀNH CHO MÓN ĂN */
+                <div className="p-3 bg-orange-50/50 rounded-2xl border border-orange-200 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-orange-900 flex items-center gap-1.5">
+                      <Flame className="w-4 h-4 text-orange-600" />
+                      <span>Setting Món Ăn: Cấp độ cay hỗ trợ</span>
+                    </span>
+                    <span className="text-[10px] text-orange-700 font-extrabold bg-orange-100 px-2 py-0.5 rounded-full">
+                      Tự chọn Món Ăn
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    {SPICE_LEVELS.map((sp) => (
+                      <button
+                        type="button"
+                        key={sp.id}
+                        onClick={() => toggleSpiceInForm(sp.label)}
+                        className={`p-2 rounded-xl border text-left flex items-center justify-between transition ${
+                          formSpices.includes(sp.label)
+                            ? 'bg-orange-500 text-white border-orange-600 font-bold'
+                            : 'bg-white text-stone-700 border-stone-200'
+                        }`}
+                      >
+                        <span className="text-[11px]">
+                          {sp.icon} {sp.label}
+                        </span>
+                        {formSpices.includes(sp.label) && <Check className="w-3.5 h-3.5" />}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="text-[10px] text-stone-500 pt-1">
+                    ✓ Khách có thể tùy chọn thêm Topping món ăn: Sốt bơ trứng muối, Tóp mỡ, Khô bò, Trứng cút...
+                  </p>
                 </div>
-              </div>
+              ) : (
+                /* 2. SETTING DÀNH CHO NƯỚC */
+                <div className="p-3 bg-blue-50/50 rounded-2xl border border-blue-200 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-blue-900 flex items-center gap-1.5">
+                      <Sparkles className="w-4 h-4 text-blue-600" />
+                      <span>Setting Nước: Mức Đá & Đường hỗ trợ</span>
+                    </span>
+                    <span className="text-[10px] text-blue-700 font-extrabold bg-blue-100 px-2 py-0.5 rounded-full">
+                      Tự chọn Nước
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2 text-[11px]">
+                    <div className="bg-white p-2.5 rounded-xl border border-blue-100 space-y-1">
+                      <span className="font-bold text-stone-800 block">Mức Đá Hỗ Trợ:</span>
+                      <p className="text-[10px] text-stone-500">🧊 100% Đá • 50% Đá • Không đá</p>
+                    </div>
+                    <div className="bg-white p-2.5 rounded-xl border border-blue-100 space-y-1">
+                      <span className="font-bold text-stone-800 block">Mức Đường Hỗ Trợ:</span>
+                      <p className="text-[10px] text-stone-500">🍯 100% • 70% • 50% • 0% Đường</p>
+                    </div>
+                  </div>
+                  <p className="text-[10px] text-stone-500 pt-1">
+                    ✓ Khách có thể tùy chọn Topping nước: Trân châu hoàng kim, Kem cheese, Thạch dừa, Pudding...
+                  </p>
+                </div>
+              )}
 
               <div>
                 <label className="block font-bold text-stone-700 mb-1">Đường dẫn ảnh món</label>

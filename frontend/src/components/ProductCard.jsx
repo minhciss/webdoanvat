@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 
 export default function ProductCard({ product }) {
-  const { addToCart, viewProductDetail } = useApp();
+  const { addToCart, viewProductDetail, openQuickCustomize } = useApp();
 
   const isLowStock = product.stock > 0 && product.stock <= 5;
   const isOutOfStock = product.stock <= 0;
@@ -154,16 +154,7 @@ export default function ProductCard({ product }) {
           <button
             onClick={() => {
               if (isOutOfStock) return;
-              if (
-                product.categoryId === 'tra-sua-nuoc' ||
-                product.categoryId === 'che-trang-mieng' ||
-                (product.spiceLevels && product.spiceLevels.length > 1)
-              ) {
-                // Open detail page to customize ice/sweetness or spice!
-                viewProductDetail(product);
-              } else {
-                addToCart(product, 'Tiêu chuẩn (Không cay)', 1);
-              }
+              openQuickCustomize(product);
             }}
             disabled={isOutOfStock}
             className={`w-9 h-9 rounded-2xl flex items-center justify-center transition shadow-sm ${
@@ -171,7 +162,7 @@ export default function ProductCard({ product }) {
                 ? 'bg-stone-200 text-stone-400 cursor-not-allowed'
                 : 'bg-orange-500 hover:bg-orange-600 text-white hover:scale-105 active:scale-95 shadow-orange-500/20'
             }`}
-            title="Thêm vào giỏ hàng"
+            title="Thêm vào giỏ hàng (Tùy chọn Món ăn / Nước)"
           >
             <Plus className="w-5 h-5 stroke-[2.5]" />
           </button>
