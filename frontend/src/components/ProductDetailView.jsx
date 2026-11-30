@@ -66,7 +66,10 @@ export default function ProductDetailView() {
   const [selectedBakerySauce, setSelectedBakerySauce] = useState('Cốt dừa & Cà phê phin');
 
   // Helper to determine exact chosen option
-  const isDrink = product?.categoryId === 'tra-sua-nuoc';
+  const isDrink =
+    product?.categoryId === 'tra-sua-nuoc' ||
+    ((product?.name?.toLowerCase().includes('trà') || product?.name?.toLowerCase().includes('milo')) &&
+      !product?.name?.toLowerCase().includes('combo'));
   const isCheSoup =
     product?.categoryId === 'che-trang-mieng' &&
     (product?.name?.toLowerCase().includes('chè') || product?.name?.toLowerCase().includes('dầm')) &&
@@ -80,14 +83,23 @@ export default function ProductDetailView() {
     !isCheSoup &&
     !isFlanOrCake &&
     (!product?.spiceLevels ||
-      product.spiceLevels.length <= 1 ||
+      product.spiceLevels.length === 0 ||
       (product.spiceLevels.length === 1 && product.spiceLevels[0] === 'Không cay'));
+
+  const isFixedSpiceSnack =
+    !isDrink &&
+    !isCheSoup &&
+    !isFlanOrCake &&
+    !isNonSpicySnack &&
+    product?.spiceLevels &&
+    product.spiceLevels.length === 1;
 
   const getCustomOptionString = () => {
     if (isDrink) return `${selectedIce}, ${selectedSweet}`;
     if (isCheSoup) return `${selectedDessertIce}, ${selectedDessertSweet}`;
     if (isFlanOrCake) return `${selectedBakerySauce}, ${selectedDessertSweet}`;
     if (isNonSpicySnack) return 'Tiêu chuẩn (Không cay)';
+    if (isFixedSpiceSnack) return `Chuẩn vị (${product.spiceLevels[0]})`;
     return spiceLevel;
   };
   const [quantity, setQuantity] = useState(1);
@@ -99,10 +111,18 @@ export default function ProductDetailView() {
   const [newComment, setNewComment] = useState('');
   const [reviewerName, setReviewerName] = useState('');
 
-  // Scroll to top on mount
+  // Scroll to top and reset state on product change
   useEffect(() => {
+    if (!product) return;
+    setSpiceLevel(product.defaultSpice || product.spiceLevels?.[0] || 'Cay vừa');
+    setSelectedIce('50% Đá');
+    setSelectedSweet('70% Ngọt');
+    setSelectedDessertIce('Ăn kèm đá chung');
+    setSelectedDessertSweet('Ngọt vừa phải');
+    setSelectedBakerySauce('Cốt dừa & Cà phê phin');
+    setQuantity(1);
     window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, []);
+  }, [product?.id]);
 
   if (!product) {
     return (
@@ -643,8 +663,30 @@ export default function ProductDetailView() {
                     </div>
                   </div>
                 </div>
+              ) : isFixedSpiceSnack ? (
+                /* 4. MÓN ĂN VẶT CÓ CẤP ĐỘ CAY CỐ ĐỊNH / ĐẶC TRƯNG */
+                <div className="pt-2">
+                  <div className="p-4 bg-orange-50/90 rounded-2xl border border-orange-200 flex items-start gap-3.5 shadow-2xs">
+                    <div className="w-10 h-10 rounded-2xl bg-orange-500 text-white flex items-center justify-center shrink-0 text-xl shadow-xs">
+                      🔥
+                    </div>
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-black text-orange-900 uppercase">
+                          Cấp độ cay chuẩn vị: {product.spiceLevels?.[0] || 'Cay đậm đà'}
+                        </span>
+                        <span className="bg-orange-600 text-white text-[10px] font-black px-2 py-0.5 rounded-full">
+                          Công thức độc quyền
+                        </span>
+                      </div>
+                      <p className="text-xs text-orange-800/90 leading-relaxed">
+                        Món ăn được chế biến theo công thức cay đặc trưng <strong>{product.spiceLevels?.[0]}</strong> của quán, gia vị thấm đẫm mang lại trải nghiệm ẩm thực trọn vẹn nhất.
+                      </p>
+                    </div>
+                  </div>
+                </div>
               ) : (
-                /* 4. MÓN ĂN VẶT CÓ CẤP ĐỘ CAY */
+                /* 5. MÓN ĂN VẶT CÓ NHIỀU CẤP ĐỘ CAY */
                 <div className="space-y-2.5 pt-2">
                   <div className="flex items-center justify-between">
                     <label className="text-xs font-black text-stone-800 flex items-center gap-1.5 uppercase tracking-wide">
@@ -657,20 +699,16 @@ export default function ProductDetailView() {
                   </div>
 
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                    {SPICE_LEVELS.map((spice) => {
-                      const isAvailable = product.spiceLevels?.includes(spice.label);
+                    {SPICE_LEVELS.filter((spice) => !product.spiceLevels || product.spiceLevels.includes(spice.label)).map((spice) => {
                       const isChosen = spiceLevel === spice.label;
 
                       return (
                         <button
                           key={spice.id}
                           type="button"
-                          disabled={!isAvailable}
                           onClick={() => setSpiceLevel(spice.label)}
-                          className={`p-3 rounded-2xl text-left border transition relative flex flex-col justify-between ${
-                            !isAvailable
-                              ? 'opacity-40 bg-stone-100 border-stone-200 cursor-not-allowed'
-                              : isChosen
+                          className={`p-3 rounded-2xl text-left border transition relative flex flex-col justify-between cursor-pointer ${
+                            isChosen
                               ? 'bg-orange-500 text-white border-orange-600 shadow-md shadow-orange-500/20 scale-[1.02]'
                               : 'bg-white hover:bg-orange-50/70 border-stone-200 text-stone-800'
                           }`}

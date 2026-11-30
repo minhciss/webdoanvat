@@ -6,6 +6,10 @@ import {
   INITIAL_REVIEWS,
   INITIAL_CUSTOMERS,
   INITIAL_AUDIT_LOGS,
+  INITIAL_PRODUCT_PROMOTIONS,
+  INITIAL_INVOICE_TIERS,
+  INITIAL_SINGLE_USE_CAMPAIGNS,
+  generate100NoelVouchers,
 } from '../data/mockData';
 import confetti from 'canvas-confetti';
 
@@ -107,10 +111,40 @@ export function AppProvider({ children }) {
     return saved ? JSON.parse(saved) : [];
   });
 
-  // Vouchers
+  // Vouchers & CTKM (Chương trình khuyến mãi)
   const [vouchers, setVouchers] = useState(AVAILABLE_VOUCHERS);
   const [appliedVoucher, setAppliedVoucher] = useState(null);
   const [voucherError, setVoucherError] = useState('');
+
+  // 1. CTKM Theo Sản Phẩm (Noel, Flash Sale...)
+  const [productPromotions, setProductPromotions] = useState(() => {
+    const saved = localStorage.getItem('anvat_product_promotions');
+    return saved ? JSON.parse(saved) : INITIAL_PRODUCT_PROMOTIONS;
+  });
+
+  useEffect(() => {
+    localStorage.setItem('anvat_product_promotions', JSON.stringify(productPromotions));
+  }, [productPromotions]);
+
+  // 2. CTKM Theo Mức Hóa Đơn (3 Mức: 200k, 500k, 1Tr)
+  const [invoiceTiers, setInvoiceTiers] = useState(() => {
+    const saved = localStorage.getItem('anvat_invoice_tiers');
+    return saved ? JSON.parse(saved) : INITIAL_INVOICE_TIERS;
+  });
+
+  useEffect(() => {
+    localStorage.setItem('anvat_invoice_tiers', JSON.stringify(invoiceTiers));
+  }, [invoiceTiers]);
+
+  // 3. CTKM Voucher Xài 1 Lần (100 Voucher trong 30 ngày)
+  const [singleUseCampaigns, setSingleUseCampaigns] = useState(() => {
+    const saved = localStorage.getItem('anvat_single_use_campaigns');
+    return saved ? JSON.parse(saved) : INITIAL_SINGLE_USE_CAMPAIGNS;
+  });
+
+  useEffect(() => {
+    localStorage.setItem('anvat_single_use_campaigns', JSON.stringify(singleUseCampaigns));
+  }, [singleUseCampaigns]);
 
   // Orders
   const [orders, setOrders] = useState(() => {
@@ -244,6 +278,43 @@ export function AppProvider({ children }) {
   }, [user]);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
 
+  // Search & Category Filters (Global state for synchronized browsing)
+  const [searchKeyword, setSearchKeyword] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState('all');
+
+  // Last viewed product and source tab for "Tiếp tục mua sắm"
+  const [lastViewedProduct, setLastViewedProduct] = useState(() => {
+    try {
+      const saved = sessionStorage.getItem('anvat_last_viewed_product');
+      if (saved) return JSON.parse(saved);
+    } catch (e) {}
+    return null;
+  });
+
+  const [lastViewedTab, setLastViewedTab] = useState(() => {
+    try {
+      return sessionStorage.getItem('anvat_last_viewed_tab') || 'menu';
+    } catch (e) {
+      return 'menu';
+    }
+  });
+
+  const recordProductInteraction = (product, tab = null) => {
+    if (!product) return;
+    setLastViewedProduct(product);
+    try {
+      sessionStorage.setItem('anvat_last_viewed_product', JSON.stringify(product));
+    } catch (e) {}
+
+    const targetTab = tab || (customerTab !== 'cart' && customerTab !== 'checkout' ? customerTab : 'menu');
+    if (targetTab !== 'cart' && targetTab !== 'checkout') {
+      setLastViewedTab(targetTab);
+      try {
+        sessionStorage.setItem('anvat_last_viewed_tab', targetTab);
+      } catch (e) {}
+    }
+  };
+
   // Product Detail Modal
   const [selectedProduct, setSelectedProduct] = useState(() => {
     if (initialRoute.productId) {
@@ -260,6 +331,7 @@ export function AppProvider({ children }) {
 
   const viewProductDetail = (product) => {
     setSelectedProduct(product);
+    recordProductInteraction(product, 'product-detail');
     setCustomerTab('product-detail');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -269,10 +341,69 @@ export function AppProvider({ children }) {
 
   const openQuickCustomize = (product) => {
     setCustomizingProduct(product);
+    recordProductInteraction(product, customerTab);
   };
 
   const closeQuickCustomize = () => {
     setCustomizingProduct(null);
+  };
+
+  // Hàm Tiếp Tục Mua Sắm: Đóng giỏ hàng, chuyển về trang danh sách món, cuộn mượt và highlight sản phẩm vừa xem
+  const continueShopping = (customTargetProduct = null) => {
+    setIsCartDrawerOpen(false);
+
+    const target =
+      customTargetProduct ||
+      lastViewedProduct ||
+      (cart.length > 0 ? cart[cart.length - 1].product : products[0]);
+
+    if (!target) {
+      setCustomerTab('menu');
+      return;
+    }
+
+    recordProductInteraction(target);
+
+    // Xác định tab đích: nếu đang ở cart hoặc checkout hoặc product-detail, chuyển về trang danh sách (ưu tiên menu hoặc home)
+    let destTab = customerTab;
+    if (customerTab === 'cart' || customerTab === 'checkout' || customerTab === 'product-detail') {
+      destTab = (lastViewedTab === 'home' || lastViewedTab === 'menu') ? lastViewedTab : 'menu';
+      setCustomerTab(destTab);
+    }
+
+    // Đảm bảo không bị bộ lọc ẩn mất sản phẩm nếu đang ở menu
+    if (destTab === 'menu') {
+      if (selectedCategory !== 'all' && target.categoryId && selectedCategory !== target.categoryId) {
+        setSelectedCategory(target.categoryId);
+      }
+      if (searchKeyword && searchKeyword.trim()) {
+        setSearchKeyword('');
+      }
+    }
+
+    // Hàm tìm kiếm và cuộn tới sản phẩm, lặp lại thử vài lần nếu DOM chưa render xong
+    const scrollToProduct = (attempts = 0) => {
+      const selector = `[data-product-id="${target.id}"]`;
+      const element = document.querySelector(selector) || document.getElementById(`product-card-${target.id}`);
+
+      if (element) {
+        element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        element.classList.remove('highlight-recent-product');
+        void element.offsetWidth; // trigger reflow
+        element.classList.add('highlight-recent-product');
+        setTimeout(() => {
+          element.classList.remove('highlight-recent-product');
+        }, 2500);
+      } else if (attempts < 6) {
+        setTimeout(() => scrollToProduct(attempts + 1), 100);
+      }
+    };
+
+    setTimeout(() => {
+      scrollToProduct(0);
+    }, 100);
+
+    showToast(`Đã quay lại sản phẩm vừa xem: "${target.name}"`, 'info');
   };
 
   // Browser History & URL Hash Synchronization (Back / Forward Button & F5 Support)
@@ -425,6 +556,7 @@ export function AppProvider({ children }) {
     });
 
     showToast(`Đã thêm "${product.name}" vào giỏ hàng!`);
+    recordProductInteraction(product);
   };
 
   const updateCartQuantity = (cartItemId, newQuantity) => {
@@ -482,27 +614,62 @@ export function AppProvider({ children }) {
   const shippingFee = cartSubtotal > 0 ? (cartSubtotal >= 250000 ? 0 : 20000) : 0;
   const cartTotal = Math.max(0, cartSubtotal + shippingFee - discountAmount);
 
-  // Voucher apply
+  // Voucher apply (Hỗ trợ cả voucher đại trà và voucher xài 1 lần 100 mã)
   const applyVoucher = (code) => {
     setVoucherError('');
     const cleanCode = code.trim().toUpperCase();
+
+    // 1. Kiểm tra mã giảm giá đại trà
     const found = vouchers.find((v) => v.code === cleanCode);
-
-    if (!found) {
-      setVoucherError('Mã giảm giá không tồn tại hoặc đã hết hạn!');
-      return false;
+    if (found) {
+      if (cartSubtotal < found.minOrder) {
+        setVoucherError(
+          `Đơn hàng chưa đạt mức tối thiểu ${found.minOrder.toLocaleString('vi-VN')}đ để áp dụng mã này!`
+        );
+        return false;
+      }
+      setAppliedVoucher(found);
+      showToast(`Áp dụng thành công mã ${found.code}!`);
+      return true;
     }
 
-    if (cartSubtotal < found.minOrder) {
-      setVoucherError(
-        `Đơn hàng chưa đạt mức tối thiểu ${found.minOrder.toLocaleString('vi-VN')}đ để áp dụng mã này!`
-      );
-      return false;
+    // 2. Kiểm tra Voucher xài 1 lần (Single-use Campaign)
+    for (const campaign of singleUseCampaigns) {
+      const singleVoucher = campaign.vouchers?.find((v) => v.code === cleanCode);
+      if (singleVoucher) {
+        if (singleVoucher.isUsed) {
+          setVoucherError(`Mã ${singleVoucher.code} đã được sử dụng! (Voucher này chỉ xài 1 lần)`);
+          return false;
+        }
+        if (cartSubtotal < singleVoucher.minOrder) {
+          setVoucherError(
+            `Đơn hàng chưa đạt mức tối thiểu ${singleVoucher.minOrder.toLocaleString('vi-VN')}đ để áp dụng mã này!`
+          );
+          return false;
+        }
+
+        const voucherObj = {
+          code: singleVoucher.code,
+          name: `${campaign.title} (-${singleVoucher.discountValue.toLocaleString('vi-VN')}đ)`,
+          type: 'fixed',
+          value: singleVoucher.discountValue,
+          minOrder: singleVoucher.minOrder,
+          maxDiscount: singleVoucher.discountValue,
+          expiry: singleVoucher.expiresAt,
+          description: 'Mã voucher tri ân độc quyền dùng 1 lần',
+          isSingleUse: true,
+          campaignId: campaign.id,
+          singleVoucherId: singleVoucher.id,
+        };
+
+        setAppliedVoucher(voucherObj);
+        showToast(`Áp dụng thành công voucher xài 1 lần ${singleVoucher.code}!`);
+        return true;
+      }
     }
 
-    setAppliedVoucher(found);
-    showToast(`Áp dụng thành công mã ${found.code}!`);
-    return true;
+    setVoucherError('Mã giảm giá không tồn tại hoặc đã hết hạn!');
+    return false;
   };
 
   const removeVoucher = () => {
@@ -558,6 +725,31 @@ export function AppProvider({ children }) {
     // Save order
     setOrders((prev) => [newOrder, ...prev]);
     setActiveTrackingId(orderCode);
+
+    // Nếu áp dụng Voucher xài 1 lần, đánh dấu mã đó đã được sử dụng
+    if (appliedVoucher?.isSingleUse && appliedVoucher.campaignId) {
+      setSingleUseCampaigns((prev) =>
+        prev.map((c) => {
+          if (c.id === appliedVoucher.campaignId) {
+            const updatedVouchers = c.vouchers.map((v) => {
+              if (v.code === appliedVoucher.code) {
+                return {
+                  ...v,
+                  isUsed: true,
+                  usedBy: `${newOrder.customerName} (${user?.id || 'GUEST'})`,
+                  usedAt: formattedDate,
+                  orderId: orderCode,
+                };
+              }
+              return v;
+            });
+            const usedCount = updatedVouchers.filter((v) => v.isUsed).length;
+            return { ...c, vouchers: updatedVouchers, usedCount };
+          }
+          return c;
+        })
+      );
+    }
 
     // Update customer stats
     if (user && user.role !== 'admin') {
@@ -752,6 +944,181 @@ export function AppProvider({ children }) {
     setVouchers((prev) => [newVoucher, ...prev]);
     addAuditLog('Tạo Voucher mới', `Tạo voucher ${newVoucher.code} - Giảm ${newVoucher.value}`);
     showToast(`Đã phát hành mã ${newVoucher.code}!`);
+  };
+
+  const deleteVoucher = (code) => {
+    setVouchers((prev) => prev.filter((v) => v.code !== code));
+    addAuditLog('Xóa Voucher', `Xóa voucher ${code}`);
+    showToast(`Đã xóa voucher ${code}!`, 'info');
+  };
+
+  // 1. Quản lý CTKM Theo Sản Phẩm (Noel, Flash Sale...)
+  const addProductPromotion = (promo) => {
+    const newPromo = {
+      id: `CTKM-SP-${Date.now()}`,
+      status: 'active',
+      badgeColor: 'from-orange-500 to-red-600',
+      totalBudget: 10000000,
+      usedBudget: 0,
+      ...promo,
+    };
+    setProductPromotions((prev) => [newPromo, ...prev]);
+    addAuditLog('Tạo CTKM Theo SP', `Tạo CTKM "${newPromo.name}" từ ${newPromo.startDate} đến ${newPromo.endDate}`);
+    showToast(`Tạo thành công CTKM "${newPromo.name}"!`);
+  };
+
+  const updateProductPromotion = (promoId, updatedData) => {
+    setProductPromotions((prev) =>
+      prev.map((p) => (p.id === promoId ? { ...p, ...updatedData } : p))
+    );
+    addAuditLog('Cập nhật CTKM Theo SP', `Cập nhật CTKM ${promoId}`);
+    showToast('Đã cập nhật thông tin chương trình khuyến mãi!');
+  };
+
+  const deleteProductPromotion = (promoId) => {
+    const target = productPromotions.find((p) => p.id === promoId);
+    setProductPromotions((prev) => prev.filter((p) => p.id !== promoId));
+    addAuditLog('Xóa CTKM Theo SP', `Xóa CTKM "${target?.name || promoId}"`);
+    showToast('Đã xóa chương trình khuyến mãi theo sản phẩm!', 'info');
+  };
+
+  const toggleProductPromotionStatus = (promoId) => {
+    setProductPromotions((prev) =>
+      prev.map((p) => {
+        if (p.id === promoId) {
+          const nextStatus = p.status === 'active' ? 'paused' : 'active';
+          addAuditLog('Đổi trạng thái CTKM', `CTKM "${p.name}" đổi trạng thái: ${nextStatus}`);
+          return { ...p, status: nextStatus };
+        }
+        return p;
+      })
+    );
+  };
+
+  const toggleProductInPromotion = (promoId, productId) => {
+    setProductPromotions((prev) =>
+      prev.map((p) => {
+        if (p.id === promoId) {
+          const list = p.appliedProductIds || [];
+          const exists = list.includes(productId);
+          const updated = exists ? list.filter((id) => id !== productId) : [...list, productId];
+          return { ...p, appliedProductIds: updated };
+        }
+        return p;
+      })
+    );
+  };
+
+  // 2. Quản lý CTKM Theo Mức Hóa Đơn (3 Mức 200k, 500k, 1Tr)
+  const updateInvoiceTier = (tierId, updatedData) => {
+    setInvoiceTiers((prev) =>
+      prev.map((t) => (t.id === tierId ? { ...t, ...updatedData } : t))
+    );
+    addAuditLog('Cập nhật mức hóa đơn', `Cập nhật mức ${tierId}`);
+    showToast('Đã lưu cấu hình mức hóa đơn giảm giá!');
+  };
+
+  const toggleInvoiceTier = (tierId) => {
+    setInvoiceTiers((prev) =>
+      prev.map((t) => {
+        if (t.id === tierId) {
+          const nextActive = !t.active;
+          addAuditLog('Đổi trạng thái mức hóa đơn', `${t.title} ${nextActive ? 'Kích hoạt' : 'Tạm ngưng'}`);
+          return { ...t, active: nextActive };
+        }
+        return p;
+      })
+    );
+  };
+
+  // 3. Quản lý CTKM Voucher Xài 1 Lần (100 Voucher trong 30 ngày)
+  const createSingleUseCampaign = ({
+    title,
+    prefix = 'V1X',
+    totalCount = 100,
+    validDays = 30,
+    discountValue = 30000,
+    minOrder = 100000,
+    description = '',
+  }) => {
+    const count = Number(totalCount) || 100;
+    const days = Number(validDays) || 30;
+    const cleanPrefix = (prefix || 'V1X').trim().toUpperCase();
+
+    const now = new Date();
+    const startDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const expDateObj = new Date(now.getTime() + days * 24 * 60 * 60 * 1000);
+    const expiryDate = `${expDateObj.getFullYear()}-${String(expDateObj.getMonth() + 1).padStart(2, '0')}-${String(expDateObj.getDate()).padStart(2, '0')}`;
+
+    const newVouchers = [];
+    for (let i = 1; i <= count; i++) {
+      const codeSuffix = String(i).padStart(3, '0');
+      newVouchers.push({
+        id: `${cleanPrefix}-${codeSuffix}`,
+        code: `${cleanPrefix}-${codeSuffix}`,
+        discountValue: Number(discountValue),
+        minOrder: Number(minOrder),
+        isUsed: false,
+        usedBy: null,
+        usedAt: null,
+        orderId: null,
+        createdAt: startDate,
+        expiresAt: expiryDate,
+      });
+    }
+
+    const newCampaign = {
+      id: `CAMPAIGN-${Date.now()}`,
+      title: title.trim() || `Đợt ${count} Voucher Dùng 1 Lần (${days} ngày)`,
+      prefix: cleanPrefix,
+      totalCount: count,
+      validDays: days,
+      startDate,
+      expiryDate,
+      discountValue: Number(discountValue),
+      minOrder: Number(minOrder),
+      description: description.trim() || `Phát hành ${count} voucher dùng 1 lần trong ${days} ngày.`,
+      status: 'active',
+      vouchers: newVouchers,
+    };
+
+    setSingleUseCampaigns((prev) => [newCampaign, ...prev]);
+    addAuditLog(
+      'Phát hành Voucher 1 lần',
+      `Tạo chiến dịch "${newCampaign.title}" với ${count} mã voucher (Hạn ${days} ngày)`
+    );
+    showToast(`Đã phát hành đợt ${count} voucher dùng 1 lần thành công!`);
+  };
+
+  const deleteSingleUseCampaign = (campaignId) => {
+    const target = singleUseCampaigns.find((c) => c.id === campaignId);
+    setSingleUseCampaigns((prev) => prev.filter((c) => c.id !== campaignId));
+    addAuditLog('Xóa đợt voucher 1 lần', `Xóa chiến dịch "${target?.title || campaignId}"`);
+    showToast('Đã xóa chiến dịch voucher 1 lần!', 'info');
+  };
+
+  const toggleSingleUseVoucher = (campaignId, code) => {
+    setSingleUseCampaigns((prev) =>
+      prev.map((c) => {
+        if (c.id === campaignId) {
+          const updated = c.vouchers.map((v) => {
+            if (v.code === code) {
+              const nextUsed = !v.isUsed;
+              return {
+                ...v,
+                isUsed: nextUsed,
+                usedBy: nextUsed ? 'Admin kích hoạt kiểm thử' : null,
+                usedAt: nextUsed ? new Date().toLocaleString('vi-VN') : null,
+              };
+            }
+            return v;
+          });
+          const usedCount = updated.filter((v) => v.isUsed).length;
+          return { ...c, vouchers: updated, usedCount };
+        }
+        return c;
+      })
+    );
   };
 
   // Reviews
@@ -1006,6 +1373,16 @@ export function AppProvider({ children }) {
         closeQuickCustomize,
         isCartDrawerOpen,
         setIsCartDrawerOpen,
+        searchKeyword,
+        setSearchKeyword,
+        selectedCategory,
+        setSelectedCategory,
+        lastViewedProduct,
+        setLastViewedProduct,
+        lastViewedTab,
+        setLastViewedTab,
+        recordProductInteraction,
+        continueShopping,
         reviews,
         addReview,
         hideReview,
@@ -1025,6 +1402,24 @@ export function AppProvider({ children }) {
         deleteProduct,
         toggleProductStatus,
         addVoucher,
+        deleteVoucher,
+        // CTKM 3 Loại
+        productPromotions,
+        setProductPromotions,
+        addProductPromotion,
+        updateProductPromotion,
+        deleteProductPromotion,
+        toggleProductPromotionStatus,
+        toggleProductInPromotion,
+        invoiceTiers,
+        setInvoiceTiers,
+        updateInvoiceTier,
+        toggleInvoiceTier,
+        singleUseCampaigns,
+        setSingleUseCampaigns,
+        createSingleUseCampaign,
+        deleteSingleUseCampaign,
+        toggleSingleUseVoucher,
       }}
     >
       {children}

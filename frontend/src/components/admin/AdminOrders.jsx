@@ -28,9 +28,8 @@ export default function AdminOrders() {
   const [cancelModalOrder, setCancelModalOrder] = useState(null);
   const [cancelReason, setCancelReason] = useState('Khách đổi ý hủy đơn');
 
-  // Mặc định là 'table' (Bảng danh sách giống cũ theo yêu cầu người dùng)
-  // Khi cần demo cho giáo viên thì có nút bấm chuyển sang 'main-sub'
-  const [layoutMode, setLayoutMode] = useState('table');
+  // Mặc định là 'main-sub' theo đúng yêu cầu đề bài
+  const [layoutMode, setLayoutMode] = useState('main-sub');
   const [selectedOrderForSubForm, setSelectedOrderForSubForm] = useState(orders[0] || null);
   const [printingOrder, setPrintingOrder] = useState(null);
 
@@ -113,8 +112,19 @@ export default function AdminOrders() {
             ))}
           </div>
 
-          {/* Toggle Chế Độ Xem: Bảng Danh Sách (Mặc định) vs Main-Sub Form (Demo) */}
+          {/* Toggle Chế Độ Xem */}
           <div className="flex items-center gap-1 bg-stone-100 p-1 rounded-2xl border border-stone-200 text-xs">
+            <button
+              onClick={() => setLayoutMode('main-sub')}
+              className={`px-3 py-1.5 rounded-xl font-bold flex items-center gap-1.5 transition ${
+                layoutMode === 'main-sub'
+                  ? 'bg-white text-orange-600 shadow-xs'
+                  : 'text-stone-500 hover:text-stone-800'
+              }`}
+            >
+              <Columns className="w-3.5 h-3.5" />
+              <span>Chi Tiết Hai Cột</span>
+            </button>
             <button
               onClick={() => setLayoutMode('table')}
               className={`px-3 py-1.5 rounded-xl font-bold flex items-center gap-1.5 transition ${
@@ -124,19 +134,7 @@ export default function AdminOrders() {
               }`}
             >
               <List className="w-3.5 h-3.5" />
-              <span>Chế Độ Bảng Danh Sách</span>
-            </button>
-            <button
-              onClick={() => setLayoutMode('main-sub')}
-              className={`px-3 py-1.5 rounded-xl font-bold flex items-center gap-1.5 transition ${
-                layoutMode === 'main-sub'
-                  ? 'bg-white text-orange-600 shadow-xs'
-                  : 'text-stone-500 hover:text-stone-800'
-              }`}
-              title="Chế độ thiết kế Main-Sub Form (Master-Detail) để demo cho cô giáo"
-            >
-              <Columns className="w-3.5 h-3.5" />
-              <span>Thiết Kế Main-Sub Form</span>
+              <span>Bảng Danh Sách</span>
             </button>
           </div>
         </div>
@@ -305,124 +303,121 @@ export default function AdminOrders() {
         </div>
       ) : (
         /* ================================================================= */
-        /* 2. CHẾ ĐỘ THIẾT KẾ MAIN-SUB FORM (MASTER-DETAIL ĐỂ DEMO CHO CÔ) */
+        /* 2. CHẾ ĐỘ THIẾT KẾ MAIN-SUB (MASTER-DETAIL) */
         /* ================================================================= */
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* CỘT TRÁI: MAIN FORM (MASTER) - RỘNG 2/3 KHUNG HÌNH (8/12) */}
+          {/* CỘT TRÁI: DANH SÁCH HÓA ĐƠN (8/12) */}
           <div className="lg:col-span-8 bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
             <div className="p-4 border-b border-stone-100 flex items-center justify-between bg-stone-50/50">
-              <div className="flex items-center gap-2">
-                <span className="text-[10px] font-black uppercase text-orange-600 tracking-wider bg-orange-100/70 px-2 py-0.5 rounded-lg">
-                  MAIN FORM (MASTER)
-                </span>
-                <h3 className="text-xs font-black text-stone-900">Danh Sách Hóa Đơn / Đơn Hàng</h3>
-              </div>
+              <h3 className="text-sm font-black text-stone-900">
+                Danh Sách Hóa Đơn
+              </h3>
               <span className="text-[11px] font-bold text-stone-500 bg-white px-2.5 py-0.5 rounded-lg border border-stone-200">
-                {filteredOrders.length} đơn hàng
+                {filteredOrders.length} hóa đơn
               </span>
             </div>
 
-            <div className="divide-y divide-stone-100 max-h-[700px] overflow-y-auto">
-              {filteredOrders.length === 0 ? (
-                <div className="p-8 text-center text-stone-400 text-xs">
-                  Không tìm thấy đơn hàng nào!
-                </div>
-              ) : (
-                filteredOrders.map((ord) => {
-                  const isSelected = activeSubOrder?.id === ord.id;
-                  return (
-                    <div
-                      key={ord.id}
-                      onClick={() => setSelectedOrderForSubForm(ord)}
-                      className={`p-4 cursor-pointer transition space-y-2.5 ${
-                        isSelected
-                          ? 'bg-orange-50/70 border-l-4 border-orange-500 shadow-xs'
-                          : 'hover:bg-stone-50/80'
-                      }`}
-                    >
-                      {/* Hàng 1: Mã đơn, Trạng thái đơn, Phương thức TT, Tổng tiền */}
-                      <div className="flex items-center justify-between gap-2 flex-wrap">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-black text-sm text-stone-900">#{ord.id}</span>
-                          <span
-                            className={`text-[10px] font-extrabold px-2.5 py-0.5 rounded-full uppercase ${
-                              ord.status === 'completed'
-                                ? 'bg-emerald-100 text-emerald-800'
-                                : ord.status === 'cancelled'
-                                ? 'bg-red-100 text-red-800'
-                                : ord.status === 'shipping'
-                                ? 'bg-blue-100 text-blue-800'
-                                : ord.status === 'confirmed'
-                                ? 'bg-orange-100 text-orange-800'
-                                : 'bg-amber-100 text-amber-800'
-                            }`}
-                          >
-                            {ord.status === 'completed'
-                              ? 'Đã Hoàn Tất'
-                              : ord.status === 'shipping'
-                              ? 'Đang Ship'
-                              : ord.status === 'confirmed'
-                              ? 'Bếp Đang Làm'
-                              : ord.status === 'cancelled'
-                              ? 'Đã Hủy'
-                              : 'Chờ Duyệt'}
-                          </span>
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-stone-100 text-stone-700 uppercase flex items-center gap-1 border border-stone-200/60">
-                            <CreditCard className="w-3 h-3 text-stone-400" />
-                            {ord.paymentMethod || 'VIETQR'}
+            <div className="overflow-x-auto max-h-[700px] overflow-y-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-stone-50 border-b border-stone-200 text-stone-500 uppercase font-black text-[10px] sticky top-0 z-10 shadow-2xs">
+                  <tr>
+                    <th className="p-3.5">Mã Hóa Đơn</th>
+                    <th className="p-3.5">Ngày Lập</th>
+                    <th className="p-3.5 text-right">Tổng Tiền</th>
+                    <th className="p-3.5 text-right">Giảm Giá</th>
+                    <th className="p-3.5 text-center">Trạng Thái</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-stone-100 font-medium">
+                  {filteredOrders.length === 0 ? (
+                    <tr>
+                      <td colSpan="5" className="p-8 text-center text-stone-400 text-xs">
+                        Không tìm thấy hóa đơn nào phù hợp bộ lọc!
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredOrders.map((ord) => {
+                      const isSelected = activeSubOrder?.id === ord.id;
+                      const discount = ord.discountAmount || 0;
+
+                      return (
+                        <tr
+                          key={ord.id}
+                          onClick={() => setSelectedOrderForSubForm(ord)}
+                          className={`cursor-pointer transition ${
+                            isSelected
+                              ? 'bg-orange-50/90 font-bold border-l-4 border-l-orange-500 text-orange-950 shadow-2xs'
+                              : 'hover:bg-stone-50 text-stone-700'
+                          }`}
+                        >
+                          {/* 1. Mã hóa đơn */}
+                          <td className="p-3.5 font-mono font-black text-stone-900 whitespace-nowrap">
+                            <span className="px-2 py-1 bg-stone-100 rounded-lg text-stone-800 border border-stone-200">
+                              #{ord.id}
+                            </span>
+                          </td>
+
+                          {/* 2. Ngày lập */}
+                          <td className="p-3.5 text-stone-500 font-semibold whitespace-nowrap">
+                            <div className="flex items-center gap-1.5">
+                              <Clock className="w-3.5 h-3.5 text-stone-400 shrink-0" />
+                              <span>{ord.orderDate || '2026-10-30 15:52'}</span>
+                            </div>
+                          </td>
+
+                          {/* 3. Tổng tiền */}
+                          <td className="p-3.5 text-right font-black text-orange-600 whitespace-nowrap text-sm">
+                            {ord.totalAmount?.toLocaleString('vi-VN')}đ
+                          </td>
+
+                          {/* 4. Giảm giá (Rõ ràng về tiền) */}
+                          <td className="p-3.5 text-right whitespace-nowrap">
+                            {discount > 0 ? (
+                              <span className="font-extrabold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-lg border border-emerald-200 inline-block">
+                                -{discount.toLocaleString('vi-VN')}đ
+                                {ord.voucherCode && (
+                                  <span className="block text-[9px] text-emerald-700 font-bold font-mono">
+                                    {ord.voucherCode}
+                                  </span>
+                                )}
+                              </span>
+                            ) : (
+                              <span className="text-stone-400 font-mono font-semibold">0đ</span>
+                            )}
+                          </td>
+
+                          {/* 5. Trạng thái */}
+                          <td className="p-3.5 text-center whitespace-nowrap">
                             <span
-                              className={`ml-1 text-[9px] font-extrabold px-1.5 py-0.2 rounded ${
-                                ord.paymentStatus === 'paid'
-                                  ? 'bg-emerald-100 text-emerald-700'
-                                  : 'bg-amber-100 text-amber-700'
+                              className={`text-[10px] font-extrabold px-2.5 py-1 rounded-full uppercase ${
+                                ord.status === 'completed'
+                                  ? 'bg-emerald-100 text-emerald-800'
+                                  : ord.status === 'cancelled'
+                                  ? 'bg-red-100 text-red-800'
+                                  : ord.status === 'shipping'
+                                  ? 'bg-blue-100 text-blue-800'
+                                  : ord.status === 'confirmed'
+                                  ? 'bg-orange-100 text-orange-800'
+                                  : 'bg-amber-100 text-amber-800'
                               }`}
                             >
-                              {ord.paymentStatus === 'paid' ? 'Đã TT' : 'Thu tiền'}
+                              {ord.status === 'completed'
+                                ? 'Hoàn Tất'
+                                : ord.status === 'shipping'
+                                ? 'Đang Ship'
+                                : ord.status === 'confirmed'
+                                ? 'Bếp Làm'
+                                : ord.status === 'cancelled'
+                                ? 'Đã Hủy'
+                                : 'Chờ Duyệt'}
                             </span>
-                          </span>
-                        </div>
-
-                        <div className="text-right">
-                          <span className="text-sm font-black text-orange-600">
-                            {ord.totalAmount?.toLocaleString('vi-VN')}đ
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* Hàng 2: Thời gian đặt & Tóm tắt danh sách món ăn */}
-                      <div className="flex items-center justify-between gap-4 text-xs">
-                        <div className="flex items-center gap-2 text-stone-700 min-w-0">
-                          <ShoppingBag className="w-3.5 h-3.5 text-orange-500 shrink-0" />
-                          <span className="font-bold text-stone-800 shrink-0 text-[11px]">
-                            {ord.items?.length || 1} món:
-                          </span>
-                          <span className="text-stone-600 text-[11px] truncate">
-                            {ord.items?.map((it) => `${it.name} (x${it.quantity})`).join(', ') || 'Chi tiết đơn'}
-                          </span>
-                        </div>
-
-                        <div className="flex items-center gap-1 text-[11px] text-stone-400 shrink-0">
-                          <Clock className="w-3.5 h-3.5 text-stone-400" />
-                          <span>{ord.orderDate || '2026-10-30 15:52'}</span>
-                        </div>
-                      </div>
-
-                      {/* Hàng 3: Địa chỉ nhận hàng & Ghi chú (Không hiển thị tên khách) */}
-                      <div className="flex items-center justify-between gap-2 text-[11px] pt-0.5 text-stone-500 border-t border-stone-100/80">
-                        <div className="flex items-center gap-1.5 truncate">
-                          <MapPin className="w-3 h-3 text-stone-400 shrink-0" />
-                          <span className="truncate">{ord.shippingAddress || 'Nhận tại cửa hàng'}</span>
-                        </div>
-                        {ord.note && (
-                          <span className="shrink-0 bg-orange-50 text-orange-700 px-2 py-0.5 rounded text-[10px] font-semibold border border-orange-100">
-                            Ghi chú: "{ord.note}"
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })
-              )}
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
             </div>
           </div>
 
@@ -431,14 +426,9 @@ export default function AdminOrders() {
             {activeSubOrder ? (
               <div className="p-5 space-y-4">
                 <div className="flex items-center justify-between border-b border-stone-100 pb-3">
-                  <div>
-                    <span className="text-[10px] font-black uppercase text-blue-600 tracking-wider bg-blue-50 px-2 py-0.5 rounded-lg">
-                      SUB FORM (DETAIL)
-                    </span>
-                    <h3 className="text-sm font-black text-stone-900 mt-1">
-                      Chi Tiết Đơn #{activeSubOrder.id}
-                    </h3>
-                  </div>
+                  <h3 className="text-sm font-black text-stone-900">
+                    Chi Tiết Hóa Đơn #{activeSubOrder.id}
+                  </h3>
 
                   <button
                     onClick={() => triggerPrintReceipt(activeSubOrder)}
@@ -584,7 +574,7 @@ export default function AdminOrders() {
               </div>
             ) : (
               <div className="p-12 text-center text-stone-400 text-xs">
-                Vui lòng chọn một đơn hàng ở cột bên trái để xem Sub Form chi tiết!
+                Vui lòng chọn một hóa đơn để xem chi tiết!
               </div>
             )}
           </div>

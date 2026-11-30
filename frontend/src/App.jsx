@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { AppProvider, useApp } from './context/AppContext';
 import ErrorBoundary from './components/ErrorBoundary';
 import Navbar from './components/Navbar';
@@ -28,10 +28,41 @@ import AdminReviews from './components/admin/AdminReviews';
 import AdminLogs from './components/admin/AdminLogs';
 
 function MainApp() {
-  const { viewMode, customerTab, setCustomerTab, adminTab, selectedProduct } = useApp();
+  const {
+    viewMode,
+    customerTab,
+    setCustomerTab,
+    adminTab,
+    selectedProduct,
+    searchKeyword,
+    setSearchKeyword,
+    selectedCategory,
+    setSelectedCategory,
+    isCartDrawerOpen,
+    customizingProduct,
+    isAuthModalOpen,
+  } = useApp();
 
-  const [searchKeyword, setSearchKeyword] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('all');
+  // Khóa cuộn màn hình trang chủ phía sau khi có Giỏ hàng, Bảng tùy chọn món ăn hoặc Modal đăng nhập đang mở
+  useEffect(() => {
+    const isAnyModalOpen = Boolean(isCartDrawerOpen || customizingProduct || isAuthModalOpen);
+
+    if (isAnyModalOpen) {
+      const scrollBarWidth = window.innerWidth - document.documentElement.clientWidth;
+      document.body.style.overflow = 'hidden';
+      if (scrollBarWidth > 0) {
+        document.body.style.paddingRight = `${scrollBarWidth}px`;
+      }
+    } else {
+      document.body.style.overflow = '';
+      document.body.style.paddingRight = '';
+    }
+
+    return () => {
+      document.body.style.overflow = '';
+      document.body.style.paddingRight = '';
+    };
+  }, [isCartDrawerOpen, customizingProduct, isAuthModalOpen]);
 
   // Switch to Menu with a specific category
   const handleViewAllMenu = () => {

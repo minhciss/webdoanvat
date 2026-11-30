@@ -26,9 +26,16 @@ export default function CartView() {
     applyVoucher,
     removeVoucher,
     setCustomerTab,
+    lastViewedProduct,
+    continueShopping,
+    invoiceTiers,
   } = useApp();
 
   const [inputCode, setInputCode] = useState('');
+
+  const matchedTier = [...(invoiceTiers || [])]
+    .filter((t) => t.active && cartSubtotal >= t.minOrder)
+    .sort((a, b) => b.minOrder - a.minOrder)[0];
 
   const handleApplyVoucher = (e) => {
     e.preventDefault();
@@ -49,10 +56,11 @@ export default function CartView() {
           Hãy quay lại thực đơn để chọn các món ăn vặt giòn ngon hấp dẫn nhé!
         </p>
         <button
-          onClick={() => setCustomerTab('menu')}
-          className="px-6 py-2.5 bg-orange-500 hover:bg-orange-600 text-white font-bold text-xs rounded-2xl shadow-md transition"
+          onClick={() => continueShopping()}
+          className="px-6 py-2.5 bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white font-bold text-xs rounded-2xl shadow-md transition inline-flex items-center gap-1.5 cursor-pointer"
         >
-          Khám phá thực đơn
+          <ArrowLeft className="w-4 h-4" />
+          <span>Tiếp tục mua sắm</span>
         </button>
       </div>
     );
@@ -63,11 +71,19 @@ export default function CartView() {
       {/* Header and Back Button */}
       <div className="flex items-center justify-between">
         <button
-          onClick={() => setCustomerTab('menu')}
-          className="inline-flex items-center gap-1.5 text-xs font-bold text-stone-500 hover:text-orange-600 transition"
+          onClick={() => continueShopping()}
+          className="inline-flex items-center gap-1.5 text-xs font-bold text-stone-600 hover:text-orange-600 transition cursor-pointer group"
+          title="Quay lại chỗ sản phẩm vừa xem"
         >
-          <ArrowLeft className="w-4 h-4" />
-          <span>Tiếp tục chọn món ăn</span>
+          <div className="w-7 h-7 rounded-full bg-stone-100 group-hover:bg-orange-100 flex items-center justify-center transition">
+            <ArrowLeft className="w-4 h-4 text-stone-600 group-hover:text-orange-600 group-hover:-translate-x-0.5 transition-transform" />
+          </div>
+          <span>Tiếp tục mua sắm</span>
+          {lastViewedProduct && (
+            <span className="text-[11px] text-orange-600 font-semibold hidden sm:inline">
+              (Quay lại {lastViewedProduct.name})
+            </span>
+          )}
         </button>
 
         <span className="text-xs font-extrabold text-orange-600 bg-orange-50 px-3 py-1 rounded-full border border-orange-200">
@@ -102,10 +118,16 @@ export default function CartView() {
                   <img
                     src={item.product.image}
                     alt={item.product.name}
-                    className="w-16 h-16 rounded-2xl object-cover shrink-0 border border-stone-200"
+                    onClick={() => continueShopping(item.product)}
+                    className="w-16 h-16 rounded-2xl object-cover shrink-0 border border-stone-200 cursor-pointer hover:opacity-90 transition"
+                    title="Bấm để quay lại xem món này"
                   />
                   <div>
-                    <h3 className="font-extrabold text-stone-900 text-sm">
+                    <h3
+                      onClick={() => continueShopping(item.product)}
+                      className="font-extrabold text-stone-900 text-sm cursor-pointer hover:text-orange-600 transition"
+                      title="Bấm để quay lại xem món này"
+                    >
                       {item.product.name}
                     </h3>
                     <div className="flex items-center gap-2 mt-1">
@@ -212,6 +234,19 @@ export default function CartView() {
               )}
             </div>
 
+            {/* Mức Hóa Đơn Ưu Đãi tự động */}
+            {matchedTier && (
+              <div className="p-3 bg-blue-50 border border-blue-200 rounded-2xl text-xs space-y-1">
+                <div className="flex items-center gap-1.5 font-extrabold text-blue-900">
+                  <Sparkles className="w-3.5 h-3.5 text-blue-600" />
+                  <span>Ưu Đãi Hóa Đơn: {matchedTier.title}</span>
+                </div>
+                <p className="text-[11px] text-blue-800">
+                  🎁 {matchedTier.gift}
+                </p>
+              </div>
+            )}
+
             {/* Summary details */}
             <div className="space-y-2 text-xs text-stone-600 border-t border-stone-100 pt-3">
               <div className="flex justify-between">
@@ -244,13 +279,24 @@ export default function CartView() {
               </div>
             </div>
 
-            <button
-              onClick={() => setCustomerTab('checkout')}
-              className="w-full py-3.5 bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white font-black text-sm rounded-2xl shadow-lg shadow-orange-500/25 transition flex items-center justify-center gap-2 hover:scale-[1.01]"
-            >
-              <span>Đi Đến Thanh Toán</span>
-              <ArrowRight className="w-4 h-4" />
-            </button>
+            <div className="space-y-2.5">
+              <button
+                onClick={() => setCustomerTab('checkout')}
+                className="w-full py-3.5 bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white font-black text-sm rounded-2xl shadow-lg shadow-orange-500/25 transition flex items-center justify-center gap-2 hover:scale-[1.01] active:scale-98 cursor-pointer"
+              >
+                <span>Đi Đến Thanh Toán</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => continueShopping()}
+                className="w-full py-2.5 bg-orange-50 hover:bg-orange-100 text-orange-700 hover:text-orange-800 border border-orange-200 font-bold text-xs rounded-2xl transition flex items-center justify-center gap-2 active:scale-98 cursor-pointer"
+              >
+                <ArrowLeft className="w-4 h-4 text-orange-600" />
+                <span>Tiếp tục mua sắm</span>
+              </button>
+            </div>
           </div>
         </div>
       </div>

@@ -7,6 +7,7 @@ import {
   Users,
   PackageCheck,
   Ticket,
+  TicketPercent,
   MessageSquare,
   FileClock,
   ArrowLeft,
@@ -59,7 +60,7 @@ export default function AdminLayout({ children }) {
       badge: lowStockCount > 0 ? lowStockCount : null,
       badgeColor: 'bg-amber-600',
     },
-    { id: 'vouchers', label: 'Mã Giảm Giá & Voucher', icon: Ticket },
+    { id: 'vouchers', label: 'Quản Lý CTKM & Voucher', icon: TicketPercent },
     { id: 'reviews', label: 'Đánh Giá & Phản Hồi', icon: MessageSquare },
     { id: 'logs', label: 'Nhật Ký Hệ Thống (Audit)', icon: FileClock },
   ];

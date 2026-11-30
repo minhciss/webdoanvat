@@ -29,7 +29,12 @@ export default function CheckoutView() {
     setCustomerTab,
     user,
     showToast,
+    invoiceTiers,
   } = useApp();
+
+  const matchedTier = [...(invoiceTiers || [])]
+    .filter((t) => t.active && cartSubtotal >= t.minOrder)
+    .sort((a, b) => b.minOrder - a.minOrder)[0];
 
   const [customerName, setCustomerName] = useState(user?.name || '');
   const [customerPhone, setCustomerPhone] = useState(user?.phone || '');
@@ -518,6 +523,16 @@ export default function CheckoutView() {
                 <div className="flex justify-between text-emerald-600 font-bold bg-emerald-50 px-2.5 py-1.5 rounded-xl">
                   <span>Voucher ({appliedVoucher.code}):</span>
                   <span>-{discountAmount.toLocaleString('vi-VN')}đ</span>
+                </div>
+              )}
+
+              {matchedTier && (
+                <div className="p-2.5 bg-blue-50 border border-blue-200 rounded-xl text-xs space-y-0.5">
+                  <div className="flex items-center gap-1.5 font-bold text-blue-900">
+                    <Sparkles className="w-3.5 h-3.5 text-blue-600" />
+                    <span>Ưu đãi mức đơn: {matchedTier.title}</span>
+                  </div>
+                  <p className="text-[11px] text-blue-700">🎁 {matchedTier.gift}</p>
                 </div>
               )}
 

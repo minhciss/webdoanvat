@@ -16,8 +16,49 @@ export default function ProductCard({ product }) {
   const isLowStock = product.stock > 0 && product.stock <= 5;
   const isOutOfStock = product.stock <= 0;
 
+  // Phân loại nhóm món ăn chuẩn xác
+  const isDrink =
+    product.categoryId === 'tra-sua-nuoc' ||
+    ((product.name?.toLowerCase().includes('trà') || product.name?.toLowerCase().includes('milo')) &&
+      !product.name?.toLowerCase().includes('combo'));
+
+  const isCheSoup =
+    product.categoryId === 'che-trang-mieng' &&
+    (product.name?.toLowerCase().includes('chè') || product.name?.toLowerCase().includes('dầm')) &&
+    !product.name?.toLowerCase().includes('bánh');
+
+  const isFlanOrCake =
+    product.id === 'CH-03' ||
+    product.name?.toLowerCase().includes('flan') ||
+    (product.categoryId === 'che-trang-mieng' && product.name?.toLowerCase().includes('bánh'));
+
+  const isNonSpicySnack =
+    !isDrink &&
+    !isCheSoup &&
+    !isFlanOrCake &&
+    (!product.spiceLevels ||
+      product.spiceLevels.length === 0 ||
+      (product.spiceLevels.length === 1 && product.spiceLevels[0] === 'Không cay'));
+
+  const isFixedSpiceSnack =
+    !isDrink &&
+    !isCheSoup &&
+    !isFlanOrCake &&
+    !isNonSpicySnack &&
+    product.spiceLevels &&
+    product.spiceLevels.length === 1;
+
+  const handleCardClick = () => {
+    viewProductDetail(product);
+  };
+
   return (
-    <div className="bg-white rounded-xl border border-slate-200 shadow-2xs hover:shadow-md hover:border-orange-400 transition flex flex-col overflow-hidden group">
+    <div
+      id={`product-card-${product.id}`}
+      data-product-id={product.id}
+      onClick={handleCardClick}
+      className="bg-white rounded-xl border border-slate-200 shadow-2xs hover:shadow-md hover:border-orange-400 transition-all duration-300 flex flex-col overflow-hidden group scroll-mt-24 cursor-pointer"
+    >
       {/* Image Container */}
       <div
         onClick={() => viewProductDetail(product)}
@@ -56,25 +97,30 @@ export default function ProductCard({ product }) {
 
         {/* Category-specific indicator tag */}
         <div className="absolute top-2 right-2 bg-slate-900/80 text-white px-2 py-0.5 rounded text-[10px] font-semibold flex items-center gap-1 shadow-2xs">
-          {product.categoryId === 'tra-sua-nuoc' ? (
+          {isDrink ? (
             <>
               <span>🧋</span>
               <span>Đá & Đường</span>
             </>
-          ) : (product.categoryId === 'che-trang-mieng' && (product.name?.toLowerCase().includes('chè') || product.name?.toLowerCase().includes('dầm'))) ? (
+          ) : isCheSoup ? (
             <>
               <span>🍧</span>
               <span>Đá & Ngọt</span>
             </>
-          ) : (product.name?.toLowerCase().includes('flan') || product.categoryId === 'che-trang-mieng') ? (
+          ) : isFlanOrCake ? (
             <>
               <span>🍮</span>
               <span>Sốt & Vị ngọt</span>
             </>
-          ) : (!product.spiceLevels || product.spiceLevels.length <= 1 || product.spiceLevels[0] === 'Không cay') ? (
+          ) : isNonSpicySnack ? (
             <>
               <span>🧀</span>
               <span>Không cay</span>
+            </>
+          ) : isFixedSpiceSnack ? (
+            <>
+              <span>🔥</span>
+              <span>{product.spiceLevels[0]}</span>
             </>
           ) : (
             <>
@@ -86,7 +132,10 @@ export default function ProductCard({ product }) {
 
         {/* Quick View Button on Hover */}
         <button
-          onClick={() => viewProductDetail(product)}
+          onClick={(e) => {
+            e.stopPropagation();
+            viewProductDetail(product);
+          }}
           className="absolute inset-0 m-auto w-9 h-9 bg-white/95 text-slate-800 rounded-full flex items-center justify-center shadow-md opacity-0 group-hover:opacity-100 transition duration-200 hover:scale-105"
           title="Xem chi tiết món"
         >
@@ -152,7 +201,8 @@ export default function ProductCard({ product }) {
           </div>
 
           <button
-            onClick={() => {
+            onClick={(e) => {
+              e.stopPropagation();
               if (isOutOfStock) return;
               openQuickCustomize(product);
             }}

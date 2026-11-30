@@ -563,6 +563,159 @@ export function QuarterlyFinancialChart({ quarters, totalRevenue, totalCost, tot
 // =============================================================================
 // 3. BIỂU ĐỒ DOANH THU THEO MÓN ĂN
 // =============================================================================
+
+// 3.1 BIỂU ĐỒ CỘT TOP 10 MẶT HÀNG
+export function ProductTop10BarChart({
+  top10Products = [],
+  maxSales = 1,
+  hoveredIndex = null,
+  setHoveredIndex = () => {},
+  filterLabel = '',
+}) {
+  const [tooltipItem, setTooltipItem] = useState(null);
+
+  return (
+    <div className="bg-white p-5 rounded-3xl border border-stone-200 shadow-xs space-y-4 flex flex-col justify-between h-full">
+      {/* Header */}
+      <div className="border-b border-stone-100 pb-3">
+        <div className="flex items-center gap-2">
+          <span className="p-1.5 bg-orange-100 text-orange-600 rounded-xl">
+            <BarChart3 className="w-4 h-4" />
+          </span>
+          <div>
+            <h4 className="text-xs font-black text-stone-900 uppercase tracking-wide">
+              Biểu Đồ Top 10 Mặt Hàng
+            </h4>
+            <p className="text-[10px] text-stone-400 mt-0.5">
+              Xếp hạng theo tổng doanh thu bán
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Bar Chart Area */}
+      <div className="relative pt-6 pb-2">
+        {/* Y Axis Guides */}
+        <div className="absolute left-0 top-6 bottom-14 w-full flex flex-col justify-between pointer-events-none text-[9px] text-stone-300">
+          <div className="border-b border-dashed border-stone-100 w-full flex justify-between pb-0.5">
+            <span>{(maxSales / 1000000).toFixed(1)}M</span>
+          </div>
+          <div className="border-b border-dashed border-stone-100 w-full flex justify-between pb-0.5">
+            <span>{((maxSales * 0.66) / 1000000).toFixed(1)}M</span>
+          </div>
+          <div className="border-b border-dashed border-stone-100 w-full flex justify-between pb-0.5">
+            <span>{((maxSales * 0.33) / 1000000).toFixed(1)}M</span>
+          </div>
+          <div className="border-b border-stone-200 w-full flex justify-between">
+            <span>0đ</span>
+          </div>
+        </div>
+
+        {/* 10 Columns Container */}
+        <div className="h-64 flex items-end justify-between gap-1 pt-4 pb-1 px-1 z-10 relative">
+          {top10Products.map((item, idx) => {
+            const heightPercent = Math.max(12, Math.round((item.totalSales / maxSales) * 100));
+            const isHovered = hoveredIndex === idx;
+
+            // Gradient colors based on rank
+            let barGradient = 'from-blue-500 to-indigo-600';
+            if (idx === 0) barGradient = 'from-amber-400 to-orange-500';
+            else if (idx === 1) barGradient = 'from-slate-400 to-slate-600';
+            else if (idx === 2) barGradient = 'from-amber-700 to-amber-900';
+
+            // Shorten name for column label
+            const shortName = item.name.split(' ').slice(0, 2).join(' ');
+
+            return (
+              <div
+                key={item.id}
+                onMouseEnter={() => {
+                  setHoveredIndex(idx);
+                  setTooltipItem(item);
+                }}
+                onMouseLeave={() => {
+                  setHoveredIndex(null);
+                  setTooltipItem(null);
+                }}
+                className="flex-1 flex flex-col items-center h-full justify-end group cursor-pointer relative"
+              >
+                {/* Tooltip on hover */}
+                {isHovered && (
+                  <div className="absolute -top-14 z-30 bg-stone-900 text-white p-2 rounded-xl text-[10px] whitespace-nowrap shadow-xl pointer-events-none transform -translate-x-1/2 left-1/2">
+                    <p className="font-extrabold text-amber-300">
+                      Top #{item.rank}: {item.name}
+                    </p>
+                    <p>
+                      Doanh thu: {item.totalSales.toLocaleString('vi-VN')}đ ({item.percent}%)
+                    </p>
+                    <p>Đã bán: {item.soldQty} phần</p>
+                  </div>
+                )}
+
+                {/* Amount on Top of Bar */}
+                <span
+                  className={`text-[8px] font-black mb-1 transition ${
+                    isHovered ? 'text-orange-600 scale-110 font-bold' : 'text-stone-500'
+                  }`}
+                >
+                  {(item.totalSales / 1000000).toFixed(1)}M
+                </span>
+
+                {/* Vertical Bar */}
+                <div className="w-full max-w-[26px] h-full flex items-end">
+                  <div
+                    className={`w-full rounded-t-lg bg-gradient-to-t ${barGradient} transition-all duration-300 shadow-xs ${
+                      isHovered ? 'brightness-110 ring-2 ring-orange-400 scale-x-105' : 'opacity-90'
+                    }`}
+                    style={{ height: `${heightPercent}%` }}
+                  ></div>
+                </div>
+
+                {/* Bottom Labels: Rank Badge & Short Name */}
+                <div className="mt-2 text-center w-full">
+                  <span
+                    className={`inline-block px-1 py-0.2 rounded text-[8px] font-black ${
+                      idx === 0
+                        ? 'bg-amber-100 text-amber-800'
+                        : idx === 1
+                        ? 'bg-slate-200 text-slate-800'
+                        : idx === 2
+                        ? 'bg-amber-100 text-amber-900'
+                        : 'bg-stone-100 text-stone-600'
+                    }`}
+                  >
+                    #{item.rank}
+                  </span>
+                  <span
+                    className="block text-[8px] text-stone-500 font-semibold truncate max-w-[28px] mt-0.5"
+                    title={item.name}
+                  >
+                    {shortName}
+                  </span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Legend & Summary */}
+      <div className="p-3 bg-stone-50 rounded-2xl border border-stone-100 text-[10px] text-stone-600 space-y-1">
+        <div className="flex items-center justify-between font-bold">
+          <span className="flex items-center gap-1.5 text-stone-800">
+            <span className="w-2.5 h-2.5 rounded-full bg-orange-500 inline-block"></span>
+            Doanh thu bán theo:
+          </span>
+          <span className="text-orange-600 font-extrabold">{filterLabel}</span>
+        </div>
+        <p className="text-stone-500 text-[9px] leading-tight">
+          Rê chuột vào từng cột để xem chi tiết số lượng và doanh thu từng món.
+        </p>
+      </div>
+    </div>
+  );
+}
+
 export function ProductRevenueChart({ productQuarterStats }) {
   // Lấy Top 6 món doanh thu cao nhất
   const topProducts = [...productQuarterStats]

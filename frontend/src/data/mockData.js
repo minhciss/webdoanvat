@@ -14,6 +14,7 @@ export const ICE_LEVELS = [
   { id: '50', label: '50% Đá', desc: 'Ít đá, đậm đà thơm béo', icon: '🧊' },
   { id: '0', label: 'Không đá', desc: 'Uống nguyên chất hoặc để tủ', icon: '🚫' },
 ];
+export const ICE_OPTIONS = ICE_LEVELS;
 
 export const SWEET_LEVELS = [
   { id: '100', label: '100% Ngọt', desc: 'Ngọt chuẩn công thức pha chế', icon: '🍯' },
@@ -21,6 +22,7 @@ export const SWEET_LEVELS = [
   { id: '50', label: '50% Ngọt', desc: 'Ít ngọt, dịu êm dễ uống', icon: '💧' },
   { id: '0', label: 'Không đường', desc: '0% đường nguyên vị thanh mát', icon: '🚫' },
 ];
+export const SWEET_OPTIONS = SWEET_LEVELS;
 
 export const DESSERT_ICE_OPTIONS = [
   { id: 'together', label: 'Ăn kèm đá chung', desc: 'Mát lạnh giải nhiệt ngay', icon: '🍧' },
@@ -773,3 +775,150 @@ export const INITIAL_CUSTOMERS = [
     note: 'Tài khoản khách hàng thành viên minhzz0201.',
   },
 ];
+
+// ==========================================
+// QUẢN LÝ CHƯƠNG TRÌNH KHUYẾN MÃI (CTKM)
+// 3 LOẠI:
+// 1. Theo SP: Khuyến mãi Noel (from date to date)
+// 2. Mức hóa đơn: 3 mức 200k, 500k, 1tr
+// 3. Voucher xài 1 lần: 100 voucher, 30 ngày, xài 1 lần
+// ==========================================
+
+export const INITIAL_PRODUCT_PROMOTIONS = [
+  {
+    id: 'CTKM-SP-NOEL',
+    name: 'Chương Trình Khuyến Mãi Noel 2026 - Giáng Sinh Rực Rỡ',
+    type: 'product',
+    startDate: '2026-12-01',
+    endDate: '2026-12-25',
+    discountType: 'percent', // 'percent' | 'fixed'
+    discountValue: 20, // 20%
+    status: 'active', // 'active' | 'upcoming' | 'expired' | 'paused'
+    bannerTag: '🎄 Ưu Đãi Noel Giáng Sinh 2026',
+    description: 'Giảm trực tiếp 20% cho toàn bộ Combo Tiệc Noel và các món ăn vặt được yêu thích nhất từ 01/12/2026 đến 25/12/2026.',
+    appliedProductIds: ['CB-01', 'CB-02', 'AV-01', 'BT-01', 'DC-01', 'TS-01'],
+    badgeColor: 'from-red-500 to-rose-600',
+    totalBudget: 15000000,
+    usedBudget: 4250000,
+  },
+  {
+    id: 'CTKM-SP-FLASH',
+    name: 'Flash Sale Cuối Tuần - Đồ Chiên Giòn Rụm',
+    type: 'product',
+    startDate: '2026-12-05',
+    endDate: '2026-12-07',
+    discountType: 'percent',
+    discountValue: 15,
+    status: 'upcoming',
+    bannerTag: '⚡ Flash Sale Thứ 6 - CN',
+    description: 'Ưu đãi 15% menu đồ chiên giòn phục vụ các bạn trẻ tụ tập cuối tuần cày phim.',
+    appliedProductIds: ['DC-02', 'DC-03', 'DC-04'],
+    badgeColor: 'from-amber-500 to-orange-600',
+    totalBudget: 5000000,
+    usedBudget: 0,
+  },
+];
+
+export const INITIAL_INVOICE_TIERS = [
+  {
+    id: 'TIER-200K',
+    level: 1,
+    minOrder: 200000,
+    discountType: 'fixed',
+    discountValue: 20000,
+    title: 'Mức 1: Đơn từ 200.000đ',
+    subtitle: 'Giảm ngay 20.000đ trực tiếp vào hóa đơn',
+    gift: 'Tặng kèm 1 Bánh Tráng Phơi Sương mini',
+    badge: 'Mức 200K',
+    color: 'emerald',
+    active: true,
+    appliedCount: 148,
+    totalDiscountGiven: 2960000,
+    description: 'Áp dụng cho hóa đơn ăn vặt từ 200.000đ trở lên, tự động trừ 20.000đ tại giỏ hàng.',
+  },
+  {
+    id: 'TIER-500K',
+    level: 2,
+    minOrder: 500000,
+    discountType: 'fixed',
+    discountValue: 60000,
+    title: 'Mức 2: Đơn từ 500.000đ',
+    subtitle: 'Giảm ngay 60.000đ cho nhóm bạn ăn vặt tụ tập',
+    gift: 'Miễn phí Freeship toàn thành phố + Tặng 1 Trà Sữa Size L',
+    badge: 'Mức 500K (Phổ Biến)',
+    color: 'blue',
+    active: true,
+    appliedCount: 89,
+    totalDiscountGiven: 5340000,
+    description: 'Áp dụng cho đơn nhóm từ 500.000đ, giảm ngay 60.000đ và tặng kèm nước uống giải nhiệt.',
+  },
+  {
+    id: 'TIER-1M',
+    level: 3,
+    minOrder: 1000000,
+    discountType: 'fixed',
+    discountValue: 150000,
+    title: 'Mức 3: Đơn từ 1.000.000đ (1 Triệu)',
+    subtitle: 'Giảm sốc 150.000đ tiệc liên hoan, sinh nhật',
+    gift: 'Freeship Hỏa Tốc + Tặng Combo Cày Phim Thâu Đêm trị giá 85K',
+    badge: 'Mức 1 Triệu (VIP Party)',
+    color: 'purple',
+    active: true,
+    appliedCount: 34,
+    totalDiscountGiven: 5100000,
+    description: 'Đặc quyền tiệc lớn: Giảm trực tiếp 150.000đ cho đơn hàng tiệc gia đình, sinh nhật, công ty.',
+  },
+];
+
+// Helper sinh 100 voucher Noel xài 1 lần
+export const generate100NoelVouchers = () => {
+  const vouchers = [];
+  const sampleUsers = [
+    { name: 'Nguyễn Văn An (USR-01)', orderId: 'AV-89211', date: '2026-12-02 14:15' },
+    { name: 'Trần Thị Mai (USR-02)', orderId: 'AV-89215', date: '2026-12-03 10:20' },
+    { name: 'Lê Hoàng Nam (USR-03)', orderId: 'AV-89220', date: '2026-12-03 18:45' },
+    { name: 'Phạm Minh Tuấn (USR-04)', orderId: 'AV-89228', date: '2026-12-04 12:10' },
+    { name: 'Hoàng Yến Nhi (USR-05)', orderId: 'AV-89234', date: '2026-12-05 19:30' },
+    { name: 'Đỗ Quốc Bảo (USR-06)', orderId: 'AV-89240', date: '2026-12-06 21:05' },
+    { name: 'Vũ Thảo Linh (USR-07)', orderId: 'AV-89255', date: '2026-12-07 11:40' },
+    { name: 'Bùi Gia Huy (USR-08)', orderId: 'AV-89262', date: '2026-12-08 16:12' },
+  ];
+
+  for (let i = 1; i <= 100; i++) {
+    const codeSuffix = String(i).padStart(3, '0');
+    const isUsed = i <= 38; // 38 mã đã sử dụng, 62 mã còn hiệu lực
+    const userSample = isUsed ? sampleUsers[(i - 1) % sampleUsers.length] : null;
+
+    vouchers.push({
+      id: `V1X-${codeSuffix}`,
+      code: `NOEL1X-${codeSuffix}`,
+      discountValue: 30000,
+      minOrder: 100000,
+      isUsed,
+      usedBy: isUsed ? userSample.name : null,
+      usedAt: isUsed ? userSample.date : null,
+      orderId: isUsed ? userSample.orderId : null,
+      createdAt: '2026-12-01',
+      expiresAt: '2026-12-31',
+    });
+  }
+  return vouchers;
+};
+
+export const INITIAL_SINGLE_USE_CAMPAIGNS = [
+  {
+    id: 'CAMPAIGN-NOEL-100',
+    title: 'Đại Tiệc Tri Ân Noel - Phát Hành 100 Voucher (Xài 1 Lần)',
+    prefix: 'NOEL1X',
+    totalCount: 100,
+    validDays: 30, // Hạn trong 30 ngày
+    startDate: '2026-12-01',
+    expiryDate: '2026-12-31',
+    discountValue: 30000,
+    minOrder: 100000,
+    description: 'Chương trình phát hành 100 voucher độc quyền dịp Noel 2026. Mỗi mã voucher chỉ được sử dụng đúng 1 lần duy nhất trong vòng 30 ngày.',
+    status: 'active',
+    vouchers: generate100NoelVouchers(),
+  },
+];
+

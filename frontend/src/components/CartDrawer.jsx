@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
 import {
   X,
@@ -10,6 +10,7 @@ import {
   ChevronRight,
   Sparkles,
   ArrowRight,
+  ArrowLeft,
 } from 'lucide-react';
 
 export default function CartDrawer() {
@@ -29,6 +30,8 @@ export default function CartDrawer() {
     applyVoucher,
     removeVoucher,
     setCustomerTab,
+    lastViewedProduct,
+    continueShopping,
   } = useApp();
 
   const [inputCode, setInputCode] = useState('');
@@ -49,10 +52,17 @@ export default function CartDrawer() {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-stone-900/60 backdrop-blur-xs animate-in fade-in duration-200">
+    <div
+      onClick={() => setIsCartDrawerOpen(false)}
+      onWheel={(e) => e.stopPropagation()}
+      className="fixed inset-0 z-50 flex justify-end bg-stone-900/60 backdrop-blur-xs animate-in fade-in duration-200 overscroll-contain"
+      style={{ touchAction: 'none' }}
+    >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md bg-white h-full shadow-2xl flex flex-col justify-between animate-in slide-in-from-right duration-300"
+        onWheel={(e) => e.stopPropagation()}
+        className="w-full max-w-md bg-white h-full shadow-2xl flex flex-col justify-between animate-in slide-in-from-right duration-300 overscroll-contain"
+        style={{ touchAction: 'pan-y' }}
       >
         {/* Drawer Header */}
         <div className="p-4 border-b border-stone-100 flex items-center justify-between bg-orange-50/50">
@@ -64,7 +74,8 @@ export default function CartDrawer() {
           </div>
           <button
             onClick={() => setIsCartDrawerOpen(false)}
-            className="w-8 h-8 rounded-full hover:bg-stone-200 flex items-center justify-center text-stone-500 transition"
+            className="w-8 h-8 rounded-full hover:bg-stone-200 flex items-center justify-center text-stone-500 transition cursor-pointer"
+            title="Đóng giỏ hàng"
           >
             <X className="w-5 h-5" />
           </button>
@@ -93,7 +104,7 @@ export default function CartDrawer() {
         </div>
 
         {/* Cart Items List */}
-        <div className="flex-1 overflow-y-auto p-4 space-y-3">
+        <div className="flex-1 overflow-y-auto p-4 space-y-3 overscroll-contain">
           {cart.length === 0 ? (
             <div className="h-full flex flex-col items-center justify-center text-center p-6 space-y-3">
               <div className="w-16 h-16 rounded-full bg-orange-50 text-orange-400 flex items-center justify-center">
@@ -104,13 +115,11 @@ export default function CartDrawer() {
                 Hãy dạo quanh thực đơn và chọn cho mình những món bánh tráng, chân gà thật ngon miệng nhé.
               </p>
               <button
-                onClick={() => {
-                  setIsCartDrawerOpen(false);
-                  setCustomerTab('menu');
-                }}
-                className="mt-2 px-5 py-2 bg-orange-500 hover:bg-orange-600 text-white font-bold text-xs rounded-xl shadow-md transition"
+                onClick={() => continueShopping()}
+                className="mt-2 px-5 py-2.5 bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white font-bold text-xs rounded-xl shadow-md transition flex items-center gap-1.5 active:scale-95 cursor-pointer"
               >
-                Khám phá món ngay
+                <ArrowLeft className="w-4 h-4" />
+                <span>Tiếp tục mua sắm</span>
               </button>
             </div>
           ) : (
@@ -122,11 +131,17 @@ export default function CartDrawer() {
                 <img
                   src={item.product.image}
                   alt={item.product.name}
-                  className="w-16 h-16 rounded-xl object-cover border border-stone-200 shrink-0"
+                  onClick={() => continueShopping(item.product)}
+                  className="w-16 h-16 rounded-xl object-cover border border-stone-200 shrink-0 cursor-pointer hover:opacity-90 transition"
+                  title="Bấm để xem lại món này"
                 />
 
                 <div className="flex-1 min-w-0">
-                  <h4 className="text-xs font-bold text-stone-800 truncate">
+                  <h4
+                    onClick={() => continueShopping(item.product)}
+                    className="text-xs font-bold text-stone-800 truncate cursor-pointer hover:text-orange-600 transition"
+                    title="Bấm để xem lại món này"
+                  >
                     {item.product.name}
                   </h4>
                   <div className="flex items-center gap-1.5 my-1">
@@ -143,7 +158,7 @@ export default function CartDrawer() {
                     <div className="flex items-center bg-white rounded-lg border border-stone-200 p-0.5">
                       <button
                         onClick={() => updateCartQuantity(item.cartItemId, item.quantity - 1)}
-                        className="w-5 h-5 rounded hover:bg-stone-100 flex items-center justify-center text-stone-600"
+                        className="w-5 h-5 rounded hover:bg-stone-100 flex items-center justify-center text-stone-600 cursor-pointer"
                       >
                         <Minus className="w-3 h-3" />
                       </button>
@@ -152,7 +167,7 @@ export default function CartDrawer() {
                       </span>
                       <button
                         onClick={() => updateCartQuantity(item.cartItemId, item.quantity + 1)}
-                        className="w-5 h-5 rounded hover:bg-stone-100 flex items-center justify-center text-stone-600"
+                        className="w-5 h-5 rounded hover:bg-stone-100 flex items-center justify-center text-stone-600 cursor-pointer"
                       >
                         <Plus className="w-3 h-3" />
                       </button>
@@ -166,7 +181,7 @@ export default function CartDrawer() {
 
                 <button
                   onClick={() => removeFromCart(item.cartItemId)}
-                  className="text-stone-400 hover:text-red-500 p-1 transition"
+                  className="text-stone-400 hover:text-red-500 p-1 transition cursor-pointer"
                   title="Xóa món"
                 >
                   <Trash2 className="w-4 h-4" />
@@ -194,7 +209,7 @@ export default function CartDrawer() {
                   </div>
                   <button
                     onClick={removeVoucher}
-                    className="text-stone-400 hover:text-red-600 text-xs font-bold"
+                    className="text-stone-400 hover:text-red-600 text-xs font-bold cursor-pointer"
                   >
                     Hủy
                   </button>
@@ -210,7 +225,7 @@ export default function CartDrawer() {
                   />
                   <button
                     type="submit"
-                    className="px-4 py-2 bg-stone-900 hover:bg-stone-800 text-white font-bold text-xs rounded-xl transition"
+                    className="px-4 py-2 bg-stone-900 hover:bg-stone-800 text-white font-bold text-xs rounded-xl transition cursor-pointer"
                   >
                     Áp dụng
                   </button>
@@ -255,23 +270,41 @@ export default function CartDrawer() {
               </div>
             </div>
 
-            {/* Buttons */}
-            <div className="flex gap-2 pt-1">
+            {/* Action Buttons: Tiếp tục mua sắm & Đặt hàng */}
+            <div className="space-y-2 pt-1">
+              {/* Nút Tiếp tục mua sắm - Quay lại đúng chỗ sản phẩm vừa xem */}
               <button
-                onClick={clearCart}
-                className="px-3 py-3 border border-stone-200 hover:bg-stone-100 text-stone-600 rounded-2xl text-xs font-bold transition"
-                title="Xóa toàn bộ giỏ hàng"
+                type="button"
+                onClick={() => continueShopping()}
+                className="w-full py-2.5 px-4 bg-orange-50 hover:bg-orange-100 text-orange-700 hover:text-orange-800 border border-orange-200 hover:border-orange-300 font-extrabold text-xs rounded-2xl transition flex items-center justify-center gap-2 group cursor-pointer active:scale-98 shadow-2xs"
+                title="Đóng giỏ hàng và quay lại vị trí sản phẩm vừa xem"
               >
-                <Trash2 className="w-4 h-4" />
+                <ArrowLeft className="w-4 h-4 text-orange-600 group-hover:-translate-x-1 transition-transform" />
+                <span>Tiếp tục mua sắm</span>
+                {lastViewedProduct && (
+                  <span className="text-[11px] text-orange-600/80 font-medium truncate max-w-[190px] hidden sm:inline">
+                    • Quay lại {lastViewedProduct.name}
+                  </span>
+                )}
               </button>
 
-              <button
-                onClick={handleGoToCheckout}
-                className="flex-1 py-3 bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white font-black text-xs rounded-2xl shadow-lg shadow-orange-500/25 transition flex items-center justify-center gap-2 hover:scale-[1.01]"
-              >
-                <span>Tiến Hành Đặt Hàng ({cartTotal.toLocaleString('vi-VN')}đ)</span>
-                <ArrowRight className="w-4 h-4" />
-              </button>
+              <div className="flex gap-2">
+                <button
+                  onClick={clearCart}
+                  className="px-3 py-3 border border-stone-200 hover:bg-stone-100 text-stone-600 rounded-2xl text-xs font-bold transition cursor-pointer"
+                  title="Xóa toàn bộ giỏ hàng"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+
+                <button
+                  onClick={handleGoToCheckout}
+                  className="flex-1 py-3 bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white font-black text-xs rounded-2xl shadow-lg shadow-orange-500/25 transition flex items-center justify-center gap-2 hover:scale-[1.01] active:scale-98 cursor-pointer"
+                >
+                  <span>Tiến Hành Đặt Hàng ({cartTotal.toLocaleString('vi-VN')}đ)</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              </div>
             </div>
           </div>
         )}
