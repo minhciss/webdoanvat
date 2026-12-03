@@ -1,0 +1,40 @@
+workflows:
+  ios-unsigned-ipa:
+    name: Build AnVatPro Unsigned IPA
+    max_build_duration: 30
+    instance_type: mac_mini_m2
+    environment:
+      node: 20.18.0
+      xcode: latest
+      cocoapods: default
+    scripts:
+      - name: Cài thư viện Frontend và Mobile
+        script: |
+          npm --prefix frontend ci
+          npm --prefix mobile ci
+      - name: Build web React và đồng bộ sang Capacitor iOS
+        script: |
+          npm --prefix mobile run sync:ios
+      - name: Cài đặt CocoaPods
+        script: |
+          cd mobile/ios/App
+          pod install
+      - name: Biên dịch và đóng gói AnVatPro-unsigned.ipa
+        script: |
+          cd mobile/ios/App
+          xcodebuild \
+            -workspace App.xcworkspace \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            clean build
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/App.app Payload/App.app
+          zip -r -y AnVatPro-unsigned.ipa Payload
+          rm -rf Payload
+    artifacts:
+      - mobile/ios/App/AnVatPro-unsigned.ipa
