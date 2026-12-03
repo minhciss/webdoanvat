@@ -10,8 +10,10 @@ workflows:
     scripts:
       - name: Cài thư viện Frontend và Mobile
         script: |
-          rm -f frontend/package-lock.json
-          npm --prefix frontend install --no-audit --no-fund
+          rm -rf frontend/node_modules frontend/package-lock.json
+          cd frontend && npm install --include=optional --no-audit --no-fund
+          npm install --no-save @rolldown/binding-darwin-arm64 @tailwindcss/oxide-darwin-arm64 lightningcss-darwin-arm64 --no-audit --no-fund
+          cd ..
           npm --prefix mobile ci --no-audit --no-fund
       - name: Build web React và đồng bộ sang Capacitor iOS
         script: |
