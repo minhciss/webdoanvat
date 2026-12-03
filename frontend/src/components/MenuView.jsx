@@ -21,6 +21,7 @@ export default function MenuView({ searchKeyword, setSearchKeyword, selectedCate
   const [selectedSpice, setSelectedSpice] = useState('all');
   const [sortBy, setSortBy] = useState('popular'); // 'popular' | 'priceAsc' | 'priceDesc' | 'rating'
   const [onlySale, setOnlySale] = useState(false);
+  const [showMobileFilter, setShowMobileFilter] = useState(false);
 
   // Filtered & Sorted products computation
   const filteredProducts = useMemo(() => {
@@ -128,9 +129,37 @@ export default function MenuView({ searchKeyword, setSearchKeyword, selectedCate
         </div>
       </div>
 
+      {/* Mobile Filter Toggle Button */}
+      <div className="lg:hidden flex items-center justify-between">
+        <button
+          type="button"
+          onClick={() => setShowMobileFilter((prev) => !prev)}
+          className="flex items-center gap-2 px-4 py-2.5 bg-white border border-stone-200 rounded-2xl text-xs font-bold text-stone-800 shadow-2xs active:scale-95 transition"
+        >
+          <SlidersHorizontal className="w-4 h-4 text-orange-600" />
+          <span>{showMobileFilter ? 'Ẩn bộ lọc' : 'Bộ lọc & Danh mục'}</span>
+          {hasActiveFilters && (
+            <span className="w-2 h-2 rounded-full bg-orange-600" />
+          )}
+        </button>
+        {hasActiveFilters && (
+          <button
+            type="button"
+            onClick={resetFilters}
+            className="text-xs font-bold text-orange-600 px-3 py-2"
+          >
+            Xóa lọc
+          </button>
+        )}
+      </div>
+
       <div className="grid lg:grid-cols-12 gap-6 items-start">
         {/* Left Filter Sidebar (3 cols) */}
-        <div className="lg:col-span-3 bg-white p-5 rounded-3xl border border-stone-100 shadow-sm space-y-5 sticky top-24">
+        <div
+          className={`${
+            showMobileFilter ? 'block' : 'hidden'
+          } lg:block lg:col-span-3 bg-white p-5 rounded-3xl border border-stone-100 shadow-sm space-y-5 lg:sticky lg:top-24`}
+        >
           <div className="flex items-center justify-between border-b border-stone-100 pb-3">
             <span className="text-xs font-black text-stone-900 uppercase tracking-wider flex items-center gap-1.5">
               <Filter className="w-4 h-4 text-orange-500" />

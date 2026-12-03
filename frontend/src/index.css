@@ -1,16 +1,21 @@
 @import "tailwindcss";
 
 @layer base {
-  html,
+  html {
+    background-color: #ffffff;
+    overflow-x: clip;
+  }
+
   body {
     margin: 0;
     padding: 0;
     background-color: #f8fafc;
     color: #0f172a;
     font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-    overflow-x: hidden;
+    overflow-x: clip;
     -webkit-tap-highlight-color: transparent;
     touch-action: manipulation;
+    -webkit-overflow-scrolling: touch;
   }
 
   /* Ngăn iPhone tự động phóng to màn hình khi bấm vào ô nhập liệu */
@@ -21,6 +26,16 @@
       font-size: 16px !important;
     }
   }
+}
+
+/* Ẩn thanh cuộn ngang cho thanh danh mục trên điện thoại */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 /* Custom scrollbars - gọn gàng chuẩn đồ án */

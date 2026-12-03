@@ -268,13 +268,15 @@ export default function Navbar({ searchKeyword, setSearchKeyword }) {
 
         {/* Navigation Links Bar */}
         <div className="flex items-center justify-between border-t border-stone-100 mt-2.5 pt-2 text-xs font-bold text-stone-600">
-          <div className="flex items-center gap-6 overflow-x-auto no-scrollbar py-0.5">
+          <div className="flex items-center gap-5 overflow-x-auto no-scrollbar py-0.5 w-full lg:w-auto">
             <button
+              type="button"
               onClick={() => {
                 setCustomerTab('home');
                 setSearchKeyword('');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
-              className={`hover:text-orange-600 transition whitespace-nowrap pb-1 ${
+              className={`hover:text-orange-600 transition whitespace-nowrap pb-1.5 cursor-pointer ${
                 customerTab === 'home'
                   ? 'text-orange-600 border-b-2 border-orange-600 font-extrabold'
                   : ''
@@ -283,12 +285,14 @@ export default function Navbar({ searchKeyword, setSearchKeyword }) {
               Trang Chủ
             </button>
             <button
+              type="button"
               onClick={() => {
                 setCustomerTab('menu');
                 setSearchKeyword('');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
-              className={`hover:text-orange-600 transition whitespace-nowrap pb-1 ${
-                customerTab === 'menu'
+              className={`hover:text-orange-600 transition whitespace-nowrap pb-1.5 cursor-pointer ${
+                customerTab === 'menu' && !searchKeyword
                   ? 'text-orange-600 border-b-2 border-orange-600 font-extrabold'
                   : ''
               }`}
@@ -296,38 +300,62 @@ export default function Navbar({ searchKeyword, setSearchKeyword }) {
               Thực Đơn Đầy Đủ
             </button>
             <button
+              type="button"
               onClick={() => {
                 setCustomerTab('menu');
                 setSearchKeyword('Bánh tráng');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
-              className="hover:text-orange-600 transition whitespace-nowrap pb-1"
+              className={`hover:text-orange-600 transition whitespace-nowrap pb-1.5 cursor-pointer ${
+                customerTab === 'menu' && searchKeyword === 'Bánh tráng'
+                  ? 'text-orange-600 border-b-2 border-orange-600 font-extrabold'
+                  : ''
+              }`}
             >
               Bánh Tráng Tây Ninh
             </button>
             <button
+              type="button"
               onClick={() => {
                 setCustomerTab('menu');
                 setSearchKeyword('Cá viên');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
-              className="hover:text-orange-600 transition whitespace-nowrap pb-1"
+              className={`hover:text-orange-600 transition whitespace-nowrap pb-1.5 cursor-pointer ${
+                customerTab === 'menu' && searchKeyword === 'Cá viên'
+                  ? 'text-orange-600 border-b-2 border-orange-600 font-extrabold'
+                  : ''
+              }`}
             >
               Đồ Chiên Mắm Tỏi
             </button>
             <button
+              type="button"
               onClick={() => {
                 setCustomerTab('menu');
                 setSearchKeyword('Chân gà');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
-              className="hover:text-orange-600 transition whitespace-nowrap pb-1"
+              className={`hover:text-orange-600 transition whitespace-nowrap pb-1.5 cursor-pointer ${
+                customerTab === 'menu' && searchKeyword === 'Chân gà'
+                  ? 'text-orange-600 border-b-2 border-orange-600 font-extrabold'
+                  : ''
+              }`}
             >
               Chân Gà Cay Tê
             </button>
             <button
+              type="button"
               onClick={() => {
                 setCustomerTab('menu');
                 setSearchKeyword('Combo');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
-              className="hover:text-orange-600 transition whitespace-nowrap pb-1 text-red-600 flex items-center gap-1"
+              className={`hover:text-orange-600 transition whitespace-nowrap pb-1.5 text-red-600 flex items-center gap-1 cursor-pointer ${
+                customerTab === 'menu' && searchKeyword === 'Combo'
+                  ? 'border-b-2 border-red-600 font-extrabold'
+                  : ''
+              }`}
             >
               <Sparkles className="w-3.5 h-3.5" /> Combo Cày Phim
             </button>

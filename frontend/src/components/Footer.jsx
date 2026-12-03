@@ -1,5 +1,5 @@
 import React from 'react';
-import { useApp } from '../context/AppContext';
+import { useApp, IS_MOBILE_APP } from '../context/AppContext';
 import {
   Flame,
   PhoneCall,
@@ -17,32 +17,34 @@ export default function Footer() {
 
   return (
     <footer className="bg-slate-900 text-slate-300 text-xs border-t border-slate-800 mt-12">
-      {/* Top Banner with Guarantee & Switch to Admin */}
-      <div className="border-b border-slate-800 py-4 px-4 bg-slate-950">
-        <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-3 text-center md:text-left">
-          <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-lg bg-orange-600/20 text-orange-400 flex items-center justify-center shrink-0">
-              <GraduationCap className="w-5 h-5 text-orange-400" />
+      {/* Top Banner with Guarantee & Switch to Admin - Ẩn trên bản Mobile App */}
+      {!IS_MOBILE_APP && (
+        <div className="border-b border-slate-800 py-4 px-4 bg-slate-950">
+          <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-3 text-center md:text-left">
+            <div className="flex items-center gap-3">
+              <div className="w-8 h-8 rounded-lg bg-orange-600/20 text-orange-400 flex items-center justify-center shrink-0">
+                <GraduationCap className="w-5 h-5 text-orange-400" />
+              </div>
+              <div>
+                <p className="text-xs font-bold text-white">
+                  Báo Cáo Đồ Án Môn Học: Công Nghệ Phần Mềm (CNPM)
+                </p>
+                <p className="text-slate-400 text-[11px]">
+                  Đề tài: Xây dựng hệ thống website thương mại điện tử đặt đồ ăn vặt trực tuyến ĂnVặtPro
+                </p>
+              </div>
             </div>
-            <div>
-              <p className="text-xs font-bold text-white">
-                Báo Cáo Đồ Án Môn Học: Công Nghệ Phần Mềm (CNPM)
-              </p>
-              <p className="text-slate-400 text-[11px]">
-                Đề tài: Xây dựng hệ thống website thương mại điện tử đặt đồ ăn vặt trực tuyến ĂnVặtPro
-              </p>
-            </div>
-          </div>
 
-          <button
-            onClick={() => setViewMode('admin')}
-            className="px-3.5 py-1.5 bg-orange-600 hover:bg-orange-700 text-white rounded-lg font-semibold text-xs transition flex items-center gap-1.5 shadow-2xs"
-          >
-            <LayoutDashboard className="w-4 h-4" />
-            <span>Mở Trang Quản Trị Hệ Thống (Admin Portal)</span>
-          </button>
+            <button
+              onClick={() => setViewMode('admin')}
+              className="px-3.5 py-1.5 bg-orange-600 hover:bg-orange-700 text-white rounded-lg font-semibold text-xs transition flex items-center gap-1.5 shadow-2xs"
+            >
+              <LayoutDashboard className="w-4 h-4" />
+              <span>Mở Trang Quản Trị Hệ Thống (Admin Portal)</span>
+            </button>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Main Footer content */}
       <div className="max-w-7xl mx-auto px-4 py-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
