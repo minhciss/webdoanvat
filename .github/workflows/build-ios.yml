@@ -28,8 +28,9 @@ jobs:
 
       - name: 3. Cài thư viện Frontend và Mobile
         run: |
-          npm --prefix frontend ci
-          npm --prefix mobile ci
+          rm -f frontend/package-lock.json
+          npm --prefix frontend install --no-audit --no-fund
+          npm --prefix mobile ci --no-audit --no-fund
 
       - name: 4. Build web React và đồng bộ sang Capacitor iOS
         run: |
