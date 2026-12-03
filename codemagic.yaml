@@ -24,20 +24,24 @@ workflows:
           pod install
       - name: Biên dịch và đóng gói AnVatPro-unsigned.ipa
         script: |
+          set -e
           cd mobile/ios/App
           xcodebuild \
             -workspace App.xcworkspace \
             -scheme App \
             -configuration Release \
             -sdk iphoneos \
-            -derivedDataPath build \
+            -archivePath build/App.xcarchive \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
-            clean build
+            clean archive
+          rm -rf Payload AnVatPro-unsigned.ipa
           mkdir -p Payload
-          cp -R build/Build/Products/Release-iphoneos/App.app Payload/App.app
+          cp -R build/App.xcarchive/Products/Applications/App.app Payload/App.app
+          ls -la Payload/App.app
           zip -r -y AnVatPro-unsigned.ipa Payload
           rm -rf Payload
+          ls -lh AnVatPro-unsigned.ipa
     artifacts:
       - mobile/ios/App/AnVatPro-unsigned.ipa

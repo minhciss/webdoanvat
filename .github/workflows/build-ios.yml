@@ -45,24 +45,27 @@ jobs:
       - name: 6. Biên dịch app iOS (không ký - Unsigned) bằng Xcode
         working-directory: mobile/ios/App
         run: |
+          set -e
           xcodebuild \
             -workspace App.xcworkspace \
             -scheme App \
             -configuration Release \
             -sdk iphoneos \
-            -derivedDataPath build \
+            -archivePath build/App.xcarchive \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
-            clean build
+            clean archive
 
       - name: 7. Đóng gói thành file AnVatPro-unsigned.ipa
         working-directory: mobile/ios/App
         run: |
+          set -e
           mkdir -p Payload
-          cp -R build/Build/Products/Release-iphoneos/App.app Payload/App.app
+          cp -R build/App.xcarchive/Products/Applications/App.app Payload/App.app
           zip -r -y AnVatPro-unsigned.ipa Payload
           rm -rf Payload
+          ls -lh AnVatPro-unsigned.ipa
 
       - name: 8. Tải file .ipa lên mục Artifacts của GitHub
         uses: actions/upload-artifact@v4
