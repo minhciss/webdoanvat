@@ -19,8 +19,12 @@ const frontendDir = path.resolve(mobileDir, '../frontend');
 const frontendDistDir = path.join(frontendDir, 'dist');
 const mobileWwwDir = path.join(mobileDir, 'www');
 
-console.log('1. Đang build giao diện React từ thư mục frontend/...');
-execSync('npm run build', { cwd: frontendDir, stdio: 'inherit' });
+console.log('1. Đang build giao diện React (chế độ Mobile - chỉ Khách hàng) từ frontend/...');
+execSync('npm run build', {
+  cwd: frontendDir,
+  stdio: 'inherit',
+  env: { ...process.env, VITE_MOBILE_APP: 'true' },
+});
 
 console.log('2. Đang copy bản build sang mobile/www/...');
 fs.rmSync(mobileWwwDir, { recursive: true, force: true });
@@ -29,14 +33,12 @@ fs.cpSync(frontendDistDir, mobileWwwDir, { recursive: true });
 const indexHtmlPath = path.join(mobileWwwDir, 'index.html');
 if (fs.existsSync(indexHtmlPath)) {
   let html = fs.readFileSync(indexHtmlPath, 'utf8');
-  if (!html.includes('viewport-fit=cover')) {
-    html = html.replace(
-      'width=device-width, initial-scale=1.0',
-      'width=device-width, initial-scale=1.0, viewport-fit=cover'
-    );
-    fs.writeFileSync(indexHtmlPath, html, 'utf8');
-    console.log('3. Đã tối ưu viewport-fit=cover cho màn hình iPhone.');
-  }
+  html = html.replace(
+    /<meta\s+name="viewport"[^>]*>/i,
+    '<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />'
+  );
+  fs.writeFileSync(indexHtmlPath, html, 'utf8');
+  console.log('3. Đã khóa phóng to/thu nhỏ và tối ưu safe-area cho màn hình iPhone.');
 }
 
 console.log('✅ Hoàn tất chuẩn bị mobile/www/!');

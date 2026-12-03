@@ -86,7 +86,7 @@ function MainApp() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col justify-between selection:bg-orange-600 selection:text-white text-slate-800">
+    <div className="min-h-screen bg-slate-50 flex flex-col justify-between selection:bg-orange-600 selection:text-white text-slate-800 pb-[env(safe-area-inset-bottom)]">
       {/* Customer Navbar */}
       <Navbar
         searchKeyword={searchKeyword}
