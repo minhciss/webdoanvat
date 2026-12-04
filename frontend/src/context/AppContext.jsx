@@ -12,6 +12,11 @@ import {
   generate100NoelVouchers,
 } from '../data/mockData';
 import confetti from 'canvas-confetti';
+import {
+  fetchOrdersFromServer,
+  createOrderOnServer,
+  updateOrderStatusOnServer,
+} from '../services/orderApi';
 
 const AppContext = createContext();
 
@@ -161,6 +166,31 @@ export function AppProvider({ children }) {
     return INITIAL_ORDERS;
   });
   const [activeTrackingId, setActiveTrackingId] = useState(initialRoute.activeTrackingId || 'AV-89211');
+
+  // Đồng bộ đơn hàng với Backend (nếu Backend đang chạy) mỗi 4 giây
+  useEffect(() => {
+    let isMounted = true;
+
+    const syncOrders = async () => {
+      const serverOrders = await fetchOrdersFromServer();
+      if (!isMounted || !serverOrders) return;
+
+      setOrders((prev) => {
+        const serverMap = new Map(serverOrders.map((o) => [o.id, o]));
+        // Giữ các đơn chỉ có ở local (chưa kịp lên server) + danh sách mới nhất từ server
+        const localOnly = prev.filter((o) => !serverMap.has(o.id));
+        const merged = [...serverOrders, ...localOnly];
+        return merged;
+      });
+    };
+
+    syncOrders();
+    const timer = setInterval(syncOrders, 4000);
+    return () => {
+      isMounted = false;
+      clearInterval(timer);
+    };
+  }, []);
 
   // Reviews (persisted to localStorage)
   const [reviews, setReviews] = useState(() => {
@@ -725,9 +755,10 @@ export function AppProvider({ children }) {
       })
     );
 
-    // Save order
+    // Save order (lưu local và đồng bộ lên Backend)
     setOrders((prev) => [newOrder, ...prev]);
     setActiveTrackingId(orderCode);
+    createOrderOnServer(newOrder);
 
     // Nếu áp dụng Voucher xài 1 lần, đánh dấu mã đó đã được sử dụng
     if (appliedVoucher?.isSingleUse && appliedVoucher.campaignId) {
@@ -797,18 +828,20 @@ export function AppProvider({ children }) {
   };
 
   const updateOrderStatus = (orderId, newStatus) => {
+    const nextPaymentStatus = newStatus === 'completed' ? 'paid' : undefined;
     setOrders((prev) =>
       prev.map((ord) => {
         if (ord.id === orderId) {
           return {
             ...ord,
             status: newStatus,
-            paymentStatus: newStatus === 'completed' ? 'paid' : ord.paymentStatus,
+            paymentStatus: nextPaymentStatus || ord.paymentStatus,
           };
         }
         return ord;
       })
     );
+    updateOrderStatusOnServer(orderId, newStatus, nextPaymentStatus);
 
     addAuditLog(
       'Cập nhật trạng thái đơn',
@@ -826,6 +859,7 @@ export function AppProvider({ children }) {
         return ord;
       })
     );
+    updateOrderStatusOnServer(orderId, 'cancelled');
     addAuditLog('Hủy đơn hàng', `Đơn ${orderId} bị hủy - Lý do: ${reason}`);
     showToast(`Đã hủy đơn hàng ${orderId}!`, 'info');
   };

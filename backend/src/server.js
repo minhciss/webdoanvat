@@ -32,10 +32,11 @@ app.use('/api', apiRoutes);
 app.use(notFound);
 app.use(errorHandler);
 
-// Start Server
+// Start Server (lắng nghe 0.0.0.0 để điện thoại cùng Wi-Fi có thể kết nối)
 const PORT = config.port;
-app.listen(PORT, () => {
+app.listen(PORT, '0.0.0.0', () => {
   console.log(`🚀 ĂnVặtPro Backend Server đang chạy tại http://localhost:${PORT}`);
+  console.log(`📱 Kết nối từ điện thoại cùng Wi-Fi: http://192.168.31.239:${PORT}`);
   console.log(`📌 Health check: http://localhost:${PORT}/api/health`);
   console.log(`🍟 Danh sách sản phẩm: http://localhost:${PORT}/api/products`);
 });

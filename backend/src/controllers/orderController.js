@@ -26,12 +26,17 @@ export const getOrderById = (req, res) => {
 
 export const createOrder = (req, res) => {
   const {
+    id,
+    userId,
     customerName,
     customerPhone,
     shippingAddress,
+    orderDate,
     items,
     paymentMethod,
+    paymentStatus,
     voucherCode,
+    subtotal,
     discountAmount = 0,
     shippingFee = 20000,
     totalAmount,
@@ -42,19 +47,28 @@ export const createOrder = (req, res) => {
     return res.status(400).json({ success: false, message: 'Vui lòng cung cấp đủ thông tin nhận hàng và món ăn' });
   }
 
-  const orderId = `AV-${Math.floor(10000 + Math.random() * 90000)}`;
+  const orderId = id || `AV-${Math.floor(10000 + Math.random() * 90000)}`;
+  const existing = orders.find((o) => o.id === orderId);
+  if (existing) {
+    return res.json({ success: true, message: 'Đơn hàng đã tồn tại', data: existing });
+  }
+
   const now = new Date();
-  const dateStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  const dateStr =
+    orderDate ||
+    `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
 
   const newOrder = {
     id: orderId,
+    userId: userId || 'GUEST',
     customerName,
     customerPhone,
     shippingAddress,
     orderDate: dateStr,
     status: 'pending',
     paymentMethod: paymentMethod || 'cod',
-    paymentStatus: paymentMethod === 'cod' ? 'unpaid' : 'paid',
+    paymentStatus: paymentStatus || (paymentMethod === 'cod' ? 'unpaid' : 'paid'),
+    subtotal: subtotal ?? totalAmount,
     shippingFee,
     discountAmount,
     voucherCode: voucherCode || null,
