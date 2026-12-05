@@ -242,47 +242,58 @@ lines.push('');
 // 8. CTKM (3 LOẠI)
 lines.push('-- 8. SEED 3 LOẠI CHƯƠNG TRÌNH KHUYẾN MÃI (CTKM)');
 const promoRows = INITIAL_PRODUCT_PROMOTIONS.map(
-  (p) =>
-    `(${sqlStr(p.id)}, ${sqlStr(p.name)}, ${sqlStr(p.type)}, ${sqlStr(p.startDate)}, ${sqlStr(p.endDate)}, ${sqlStr(p.discountType)}, ${p.discountValue}, ${sqlStr(p.status)}, ${sqlStr(p.bannerTag)}, ${sqlStr(p.description)}, ${sqlStr(p.badgeColor)}, ${p.totalBudget || 10000000}, ${p.usedBudget || 0})`
+  (p, idx) =>
+    `(${sqlStr(p.id)}, ${sqlStr(p.code || `CT${String(idx + 1).padStart(3, '0')}`)}, ${sqlStr(p.name)}, ${sqlStr(p.type)}, ${sqlStr(p.startDate)}, ${sqlStr(p.endDate)}, ${sqlStr(p.discountType)}, ${p.discountValue}, ${sqlStr(p.status)}, ${sqlStr(p.bannerTag)}, ${sqlStr(p.description)}, ${sqlStr(p.badgeColor)}, ${p.totalBudget || 10000000}, ${p.usedBudget || 0})`
 );
 lines.push(
-  'INSERT INTO `product_promotions` (`id`, `name`, `type`, `start_date`, `end_date`, `discount_type`, `discount_value`, `status`, `banner_tag`, `description`, `badge_color`, `total_budget`, `used_budget`) VALUES\n' +
+  'INSERT INTO `product_promotions` (`id`, `code`, `name`, `type`, `start_date`, `end_date`, `discount_type`, `discount_value`, `status`, `banner_tag`, `description`, `badge_color`, `total_budget`, `used_budget`) VALUES\n' +
     promoRows.join(',\n') +
     ';'
 );
 
 const promoItemRows = [];
 for (const p of INITIAL_PRODUCT_PROMOTIONS) {
-  for (const pid of p.appliedProductIds || []) {
-    if (prodMap.has(pid)) promoItemRows.push(`(${sqlStr(p.id)}, ${sqlStr(pid)})`);
+  const itemList = p.items && p.items.length
+    ? p.items
+    : (p.appliedProductIds || []).map((pid) => ({
+        productId: pid,
+        discountType: p.discountType || 'percent',
+        discountValue: p.discountValue || 0,
+      }));
+  for (const it of itemList) {
+    if (prodMap.has(it.productId)) {
+      promoItemRows.push(
+        `(${sqlStr(p.id)}, ${sqlStr(it.productId)}, ${sqlStr(it.discountType || p.discountType || 'percent')}, ${it.discountValue ?? p.discountValue ?? 0}, ${it.note ? sqlStr(it.note) : 'NULL'})`
+      );
+    }
   }
 }
 lines.push(
-  'INSERT INTO `product_promotion_items` (`promo_id`, `product_id`) VALUES\n' +
+  'INSERT INTO `product_promotion_items` (`promo_id`, `product_id`, `discount_type`, `discount_value`, `note`) VALUES\n' +
     promoItemRows.join(',\n') +
     ';'
 );
 
 const tierRows = INITIAL_INVOICE_TIERS.map(
   (t) =>
-    `(${sqlStr(t.id)}, ${t.level}, ${t.minOrder}, ${sqlStr(t.discountType)}, ${t.discountValue}, ${sqlStr(t.title)}, ${sqlStr(t.subtitle)}, ${sqlStr(t.gift)}, ${sqlStr(t.badge)}, ${sqlStr(t.color)}, ${t.active ? 'TRUE' : 'FALSE'}, ${t.appliedCount || 0}, ${t.totalDiscountGiven || 0}, ${sqlStr(t.description)})`
+    `(${sqlStr(t.id)}, ${t.promoId ? sqlStr(t.promoId) : 'NULL'}, ${t.level}, ${t.minOrder}, ${sqlStr(t.discountType)}, ${t.discountValue}, ${t.maxDiscount !== undefined && t.maxDiscount !== null ? t.maxDiscount : 'NULL'}, ${sqlStr(t.title)}, ${sqlStr(t.subtitle)}, ${sqlStr(t.gift)}, ${sqlStr(t.badge)}, ${sqlStr(t.color)}, ${t.active ? 'TRUE' : 'FALSE'}, ${t.appliedCount || 0}, ${t.totalDiscountGiven || 0}, ${sqlStr(t.description)})`
 );
 lines.push(
-  'INSERT INTO `invoice_tiers` (`id`, `level`, `min_order`, `discount_type`, `discount_value`, `title`, `subtitle`, `gift`, `badge`, `color`, `active`, `applied_count`, `total_discount_given`, `description`) VALUES\n' +
+  'INSERT INTO `invoice_tiers` (`id`, `promo_id`, `level`, `min_order`, `discount_type`, `discount_value`, `max_discount`, `title`, `subtitle`, `gift`, `badge`, `color`, `active`, `applied_count`, `total_discount_given`, `description`) VALUES\n' +
     tierRows.join(',\n') +
     ';'
 );
 
 for (const c of INITIAL_SINGLE_USE_CAMPAIGNS) {
   lines.push(
-    `INSERT INTO \`single_use_campaigns\` (\`id\`, \`title\`, \`prefix\`, \`total_count\`, \`valid_days\`, \`start_date\`, \`expiry_date\`, \`discount_value\`, \`min_order\`, \`description\`, \`status\`) VALUES (${sqlStr(c.id)}, ${sqlStr(c.title)}, ${sqlStr(c.prefix)}, ${c.totalCount}, ${c.validDays}, ${sqlStr(c.startDate)}, ${sqlStr(c.expiryDate)}, ${c.discountValue}, ${c.minOrder}, ${sqlStr(c.description)}, ${sqlStr(c.status)});`
+    `INSERT INTO \`single_use_campaigns\` (\`id\`, \`promo_id\`, \`title\`, \`prefix\`, \`total_count\`, \`valid_days\`, \`start_date\`, \`expiry_date\`, \`discount_type\`, \`discount_value\`, \`max_discount\`, \`min_order\`, \`description\`, \`status\`) VALUES (${sqlStr(c.id)}, ${c.promoId ? sqlStr(c.promoId) : 'NULL'}, ${sqlStr(c.title)}, ${sqlStr(c.prefix)}, ${c.totalCount}, ${c.validDays}, ${sqlStr(c.startDate)}, ${sqlStr(c.expiryDate)}, ${sqlStr(c.discountType || 'fixed')}, ${c.discountValue}, ${c.maxDiscount !== undefined && c.maxDiscount !== null ? c.maxDiscount : 'NULL'}, ${c.minOrder}, ${sqlStr(c.description)}, ${sqlStr(c.status)});`
   );
   const vRows = (c.vouchers || []).map(
     (v) =>
-      `(${sqlStr(v.id)}, ${sqlStr(c.id)}, ${sqlStr(v.code)}, ${v.discountValue}, ${v.minOrder}, ${v.isUsed ? 'TRUE' : 'FALSE'}, ${sqlStr(v.usedBy)}, ${sqlStr(v.usedAt)}, ${sqlStr(v.orderId)}, ${sqlStr(v.createdAt)}, ${sqlStr(v.expiresAt)})`
+      `(${sqlStr(v.id)}, ${sqlStr(c.id)}, ${sqlStr(v.code)}, ${sqlStr(v.discountType || c.discountType || 'fixed')}, ${v.discountValue}, ${v.maxDiscount !== undefined && v.maxDiscount !== null ? v.maxDiscount : (c.maxDiscount ?? 'NULL')}, ${v.minOrder}, ${v.isUsed ? 'TRUE' : 'FALSE'}, ${sqlStr(v.usedBy)}, ${sqlStr(v.usedAt)}, ${sqlStr(v.orderId)}, ${sqlStr(v.createdAt)}, ${sqlStr(v.expiresAt)})`
   );
   lines.push(
-    'INSERT INTO `single_use_vouchers` (`id`, `campaign_id`, `code`, `discount_value`, `min_order`, `is_used`, `used_by`, `used_at`, `order_id`, `created_at`, `expires_at`) VALUES\n' +
+    'INSERT INTO `single_use_vouchers` (`id`, `campaign_id`, `code`, `discount_type`, `discount_value`, `max_discount`, `min_order`, `is_used`, `used_by`, `used_at`, `order_id`, `created_at`, `expires_at`) VALUES\n' +
       vRows.join(',\n') +
       ';'
   );

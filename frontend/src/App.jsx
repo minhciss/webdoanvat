@@ -98,7 +98,9 @@ function MainApp() {
         {adminTab === 'orders' && <AdminOrders />}
         {adminTab === 'customers' && <AdminCustomers />}
         {adminTab === 'inventory' && <AdminInventory />}
-        {adminTab === 'vouchers' && <AdminVouchers />}
+        {['vouchers', 'promo-products', 'promo-invoices', 'promo-vouchers'].includes(adminTab) && (
+          <AdminVouchers />
+        )}
         {adminTab === 'reviews' && <AdminReviews />}
         {adminTab === 'logs' && <AdminLogs />}
       </AdminLayout>

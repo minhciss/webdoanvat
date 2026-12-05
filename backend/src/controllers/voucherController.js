@@ -91,8 +91,48 @@ export const deleteProductPromo = async (req, res, next) => {
 
 export const toggleProductInPromo = async (req, res, next) => {
   try {
-    const data = await voucherService.toggleProductInPromotion(req.params.id, req.params.productId);
+    const data = await voucherService.toggleProductInPromotion(
+      req.params.id,
+      req.params.productId,
+      req.body || {}
+    );
     return res.json({ success: true, data });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const upsertProductInPromo = async (req, res, next) => {
+  try {
+    const data = await voucherService.upsertProductInPromotion(
+      req.params.id,
+      req.params.productId,
+      req.body || {},
+      req.user?.email
+    );
+    return res.json({ success: true, data });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const removeProductFromPromo = async (req, res, next) => {
+  try {
+    const data = await voucherService.removeProductFromPromotion(
+      req.params.id,
+      req.params.productId,
+      req.user?.email
+    );
+    return res.json({ success: true, data });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const createInvoiceTier = async (req, res, next) => {
+  try {
+    const data = await voucherService.createInvoiceTier(req.body, req.user?.email);
+    return res.status(201).json({ success: true, data });
   } catch (err) {
     next(err);
   }
@@ -102,6 +142,15 @@ export const updateInvoiceTier = async (req, res, next) => {
   try {
     const data = await voucherService.updateInvoiceTier(req.params.id, req.body, req.user?.email);
     return res.json({ success: true, data });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const deleteInvoiceTier = async (req, res, next) => {
+  try {
+    await voucherService.deleteInvoiceTier(req.params.id, req.user?.email);
+    return res.json({ success: true, message: 'Đã xóa mức giảm hóa đơn' });
   } catch (err) {
     next(err);
   }
@@ -125,10 +174,45 @@ export const createSingleUseCampaign = async (req, res, next) => {
   }
 };
 
+export const toggleSingleUseCampaignStatus = async (req, res, next) => {
+  try {
+    const data = await voucherService.toggleSingleUseCampaignStatus(req.params.id, req.user?.email);
+    return res.json({ success: true, data });
+  } catch (err) {
+    next(err);
+  }
+};
+
 export const deleteSingleUseCampaign = async (req, res, next) => {
   try {
     await voucherService.deleteSingleUseCampaign(req.params.id, req.user?.email);
     return res.json({ success: true, message: 'Đã xóa chiến dịch voucher 1 lần' });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const addSingleUseVoucher = async (req, res, next) => {
+  try {
+    const data = await voucherService.addSingleUseVoucher(
+      req.params.id,
+      req.body,
+      req.user?.email
+    );
+    return res.status(201).json({ success: true, data });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const deleteSingleUseVoucher = async (req, res, next) => {
+  try {
+    await voucherService.deleteSingleUseVoucher(
+      req.params.id,
+      req.params.code,
+      req.user?.email
+    );
+    return res.json({ success: true, message: 'Đã xóa mã voucher 1 lần' });
   } catch (err) {
     next(err);
   }

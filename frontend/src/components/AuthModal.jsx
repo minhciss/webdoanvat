@@ -51,15 +51,11 @@ export default function AuthModal() {
     }
   };
 
-  const handleQuickLogin = async (role) => {
+  const handleQuickLogin = async () => {
     setAuthError('');
     setIsSubmitting(true);
     try {
-      if (role === 'admin') {
-        await login('admin@anvatpro.vn', '123456', 'admin');
-      } else {
-        await login('minhanh@gmail.com', '123456', 'customer');
-      }
+      await login('minhanh@gmail.com', '123456', 'customer');
     } catch (err) {
       setAuthError(err.message || 'Không thể đăng nhập thử nghiệm!');
     } finally {
@@ -247,26 +243,18 @@ export default function AuthModal() {
         {/* Quick Demo Access Bar */}
         <div className="mt-6 pt-4 border-t border-stone-100">
           <p className="text-[11px] text-stone-400 text-center mb-2.5 font-medium">
-            Đăng nhập nhanh tài khoản thử nghiệm:
+            Đăng nhập nhanh tài khoản khách hàng mẫu:
           </p>
 
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              onClick={() => handleQuickLogin('customer')}
-              className="p-2 bg-stone-50 hover:bg-orange-50 border border-stone-200 rounded-xl text-center transition"
-            >
-              <p className="text-xs font-bold text-stone-800">👤 Khách Hàng</p>
-              <p className="text-[10px] text-stone-400">Xem menu & Đặt hàng</p>
-            </button>
-
-            <button
-              onClick={() => handleQuickLogin('admin')}
-              className="p-2 bg-orange-50 hover:bg-orange-100 border border-orange-200 rounded-xl text-center transition"
-            >
-              <p className="text-xs font-bold text-orange-700">👑 Quản Trị Viên</p>
-              <p className="text-[10px] text-orange-600">Duyệt đơn, kho, menu</p>
-            </button>
-          </div>
+          <button
+            type="button"
+            disabled={isSubmitting}
+            onClick={handleQuickLogin}
+            className="w-full p-2.5 bg-stone-50 hover:bg-orange-50 border border-stone-200 rounded-xl text-center transition cursor-pointer disabled:opacity-60"
+          >
+            <p className="text-xs font-bold text-stone-800">👤 Tài khoản Khách Hàng (minhanh@gmail.com)</p>
+            <p className="text-[10px] text-stone-400">Xem thực đơn, tích điểm & Đặt hàng nhanh</p>
+          </button>
         </div>
       </div>
     </div>

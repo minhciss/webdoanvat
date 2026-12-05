@@ -271,7 +271,7 @@ export async function createOrderTransactional(orderPayload) {
         [orderPayload.voucherCode],
         conn
       );
-      await executeQuery(
+      const [singleRes] = await conn.execute(
         `UPDATE single_use_vouchers
          SET is_used = TRUE, used_by = ?, used_at = ?, order_id = ?
          WHERE UPPER(code) = UPPER(?) AND is_used = FALSE`,
@@ -280,9 +280,15 @@ export async function createOrderTransactional(orderPayload) {
           orderPayload.orderDate,
           orderPayload.id,
           orderPayload.voucherCode,
-        ],
-        conn
+        ]
       );
+      if (orderPayload.isSingleUseVoucher && singleRes.affectedRows === 0) {
+        const err = new Error(
+          `Mã ${orderPayload.voucherCode} đã được sử dụng! (Voucher này chỉ xài 1 lần duy nhất)`
+        );
+        err.statusCode = 400;
+        throw err;
+      }
     }
 
     if (orderPayload.matchedTierId) {

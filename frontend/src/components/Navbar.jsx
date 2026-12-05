@@ -6,7 +6,6 @@ import {
   User,
   Clock,
   PhoneCall,
-  LayoutDashboard,
   Flame,
   FileSearch,
   Sparkles,
@@ -25,7 +24,6 @@ export default function Navbar({ searchKeyword, setSearchKeyword }) {
     user,
     setIsAuthModalOpen,
     logout,
-    setViewMode,
   } = useApp();
 
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
@@ -61,14 +59,6 @@ export default function Navbar({ searchKeyword, setSearchKeyword }) {
               <span className="hidden lg:flex items-center gap-1 text-slate-300">
                 <PhoneCall className="w-3.5 h-3.5 text-orange-400" /> Hotline: 0988.123.456
               </span>
-              {/* Quick Switch to Admin Portal Button */}
-              <button
-                onClick={() => setViewMode('admin')}
-                className="bg-orange-600 hover:bg-orange-700 text-white px-2.5 py-0.5 rounded font-semibold flex items-center gap-1 transition text-[11px] shadow-xs"
-              >
-                <LayoutDashboard className="w-3 h-3" />
-                <span>Cổng Quản Trị (Admin)</span>
-              </button>
             </div>
           </div>
         </div>

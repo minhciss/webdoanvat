@@ -27,6 +27,9 @@ export const parseHashRoute = (hashString) => {
       'customers',
       'inventory',
       'vouchers',
+      'promo-products',
+      'promo-invoices',
+      'promo-vouchers',
       'reviews',
       'logs',
     ];
@@ -100,6 +103,7 @@ export function AppProvider({ children }) {
   const [productPromotions, setProductPromotions] = useState([]);
   const [invoiceTiers, setInvoiceTiers] = useState([]);
   const [singleUseCampaigns, setSingleUseCampaigns] = useState([]);
+  const [selectedPromotionId, setSelectedPromotionId] = useState(null);
   const [reviews, setReviews] = useState([]);
   const [customers, setCustomers] = useState([]);
   const [auditLogs, setAuditLogs] = useState([]);
@@ -439,7 +443,11 @@ export function AppProvider({ children }) {
 
     showToast(
       promoInfo.activePromo
-        ? `Đã thêm "${product.name}" (Ưu đãi CTKM -${promoInfo.activePromo.discountValue}%) vào giỏ hàng!`
+        ? `Đã thêm "${product.name}" (Ưu đãi CTKM -${
+            promoInfo.activePromo.discountType === 'fixed'
+              ? `${Number(promoInfo.activePromo.discountValue).toLocaleString('vi-VN')}đ`
+              : `${promoInfo.activePromo.discountValue}%`
+          }) vào giỏ hàng!`
         : `Đã thêm "${product.name}" vào giỏ hàng!`
     );
     recordProductInteraction(product);
@@ -482,7 +490,7 @@ export function AppProvider({ children }) {
   );
   const shippingFee = cartSubtotal > 0 ? (cartSubtotal >= 250000 ? 0 : 20000) : 0;
 
-  const matchedInvoiceTier = getMatchedInvoiceTier(cartSubtotal, invoiceTiers);
+  const matchedInvoiceTier = getMatchedInvoiceTier(cartSubtotal, invoiceTiers, productPromotions);
   const tierDiscountAmount = calculateTierDiscount(cartSubtotal, matchedInvoiceTier);
 
   const calculateVoucherDiscount = () => {
@@ -796,12 +804,17 @@ export function AppProvider({ children }) {
 
   const addProductPromotion = async (promo) => {
     try {
-      await api.promotions.addProductPromo(promo);
+      const res = await api.promotions.addProductPromo(promo);
       await syncPromotions();
       await loadAdminData();
+      if (res?.data?.id) {
+        setSelectedPromotionId(res.data.id);
+      }
       showToast(`Tạo thành công CTKM "${promo.name}"!`);
+      return res?.data || null;
     } catch (err) {
       showToast(err.message, 'error');
+      return null;
     }
   };
 
@@ -809,6 +822,7 @@ export function AppProvider({ children }) {
     try {
       await api.promotions.updateProductPromo(promoId, updatedData);
       await syncPromotions();
+      await loadAdminData();
       showToast('Đã cập nhật thông tin chương trình khuyến mãi!');
     } catch (err) {
       showToast(err.message, 'error');
@@ -819,7 +833,8 @@ export function AppProvider({ children }) {
     try {
       await api.promotions.deleteProductPromo(promoId);
       await syncPromotions();
-      showToast('Đã xóa chương trình khuyến mãi theo sản phẩm!', 'info');
+      await loadAdminData();
+      showToast('Đã xóa chương trình khuyến mãi!', 'info');
     } catch (err) {
       showToast(err.message, 'error');
     }
@@ -834,12 +849,45 @@ export function AppProvider({ children }) {
     }
   };
 
-  const toggleProductInPromotion = async (promoId, productId) => {
+  const toggleProductInPromotion = async (promoId, productId, opts = {}) => {
     try {
-      await api.promotions.toggleProductInPromo(promoId, productId);
+      await api.promotions.toggleProductInPromo(promoId, productId, opts);
       await syncPromotions();
     } catch (err) {
       showToast(err.message, 'error');
+    }
+  };
+
+  const upsertProductInPromotion = async (promoId, productId, data) => {
+    try {
+      await api.promotions.upsertProductInPromo(promoId, productId, data);
+      await syncPromotions();
+      showToast('Đã cập nhật ưu đãi sản phẩm trong chương trình!');
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  };
+
+  const removeProductFromPromotion = async (promoId, productId) => {
+    try {
+      await api.promotions.removeProductFromPromo(promoId, productId);
+      await syncPromotions();
+      showToast('Đã gỡ sản phẩm khỏi chương trình!', 'info');
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  };
+
+  const createInvoiceTier = async (tierData) => {
+    try {
+      const res = await api.promotions.createInvoiceTier(tierData);
+      await syncPromotions();
+      await loadAdminData();
+      showToast(`Đã thêm mức giảm hóa đơn "${res.data.title}"!`);
+      return res.data;
+    } catch (err) {
+      showToast(err.message, 'error');
+      return null;
     }
   };
 
@@ -848,6 +896,17 @@ export function AppProvider({ children }) {
       const res = await api.promotions.updateInvoiceTier(tierId, updatedData);
       setInvoiceTiers((prev) => prev.map((t) => (t.id === tierId ? res.data : t)));
       showToast('Đã lưu cấu hình mức hóa đơn giảm giá!');
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  };
+
+  const deleteInvoiceTier = async (tierId) => {
+    try {
+      await api.promotions.deleteInvoiceTier(tierId);
+      await syncPromotions();
+      await loadAdminData();
+      showToast('Đã xóa mức giảm hóa đơn!', 'info');
     } catch (err) {
       showToast(err.message, 'error');
     }
@@ -879,6 +938,18 @@ export function AppProvider({ children }) {
       await syncPromotions();
       await loadAdminData();
       showToast(`Đã phát hành đợt ${res.data.totalCount} voucher dùng 1 lần thành công!`);
+      return res.data;
+    } catch (err) {
+      showToast(err.message, 'error');
+      return null;
+    }
+  };
+
+  const toggleSingleUseCampaignStatus = async (campaignId) => {
+    try {
+      await api.promotions.toggleSingleUseCampaign(campaignId);
+      await syncPromotions();
+      showToast('Đã đổi trạng thái đợt phát hành voucher!');
     } catch (err) {
       showToast(err.message, 'error');
     }
@@ -889,6 +960,29 @@ export function AppProvider({ children }) {
       await api.promotions.deleteSingleUseCampaign(campaignId);
       await syncPromotions();
       showToast('Đã xóa chiến dịch voucher 1 lần!', 'info');
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  };
+
+  const addSingleUseVoucher = async (campaignId, voucherData) => {
+    try {
+      const res = await api.promotions.addSingleUseVoucher(campaignId, voucherData);
+      await syncPromotions();
+      await loadAdminData();
+      showToast(`Đã thêm mã voucher dùng 1 lần: ${res.data.code}!`);
+      return res.data;
+    } catch (err) {
+      showToast(err.message, 'error');
+      return null;
+    }
+  };
+
+  const deleteSingleUseVoucher = async (campaignId, code) => {
+    try {
+      await api.promotions.deleteSingleUseVoucher(campaignId, code);
+      await syncPromotions();
+      showToast(`Đã xóa mã ${code}!`, 'info');
     } catch (err) {
       showToast(err.message, 'error');
     }
@@ -956,7 +1050,7 @@ export function AppProvider({ children }) {
       setAuthToken(res.token);
       setUser(res.user);
 
-      if (portal === 'admin' || ['admin', 'staff'].includes(res.user.role)) {
+      if (portal === 'admin' && ['admin', 'staff'].includes(res.user.role)) {
         await loadAdminData();
         setViewModeState('admin');
         showToast(`Đăng nhập Quản trị viên (${res.user.name}) thành công!`);
@@ -990,8 +1084,9 @@ export function AppProvider({ children }) {
     setUser(null);
     setCustomers([]);
     setAuditLogs([]);
-    setViewModeState('customer');
-    setCustomerTab('home');
+    if (viewMode !== 'admin') {
+      setCustomerTab('home');
+    }
     showToast('Đã đăng xuất tài khoản thành công.', 'info');
   };
 
@@ -1108,19 +1203,28 @@ export function AppProvider({ children }) {
         deleteVoucher,
         productPromotions,
         setProductPromotions,
+        selectedPromotionId,
+        setSelectedPromotionId,
         addProductPromotion,
         updateProductPromotion,
         deleteProductPromotion,
         toggleProductPromotionStatus,
         toggleProductInPromotion,
+        upsertProductInPromotion,
+        removeProductFromPromotion,
         invoiceTiers,
         setInvoiceTiers,
+        createInvoiceTier,
         updateInvoiceTier,
+        deleteInvoiceTier,
         toggleInvoiceTier,
         singleUseCampaigns,
         setSingleUseCampaigns,
         createSingleUseCampaign,
+        toggleSingleUseCampaignStatus,
         deleteSingleUseCampaign,
+        addSingleUseVoucher,
+        deleteSingleUseVoucher,
         toggleSingleUseVoucher,
       }}
     >

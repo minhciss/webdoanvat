@@ -48,21 +48,42 @@ export async function createOrder(payload, authUser = null) {
   const shippingFee = cartSubtotal > 0 ? (cartSubtotal >= 250000 ? 0 : 20000) : 0;
 
   // 1. Áp dụng tự động Chiết khấu CTKM Mức Hóa Đơn cao nhất đang kích hoạt
-  const tiers = await voucherDao.findInvoiceTiers();
-  const matchedTier = tiers
-    .filter((t) => t.active && cartSubtotal >= t.minOrder)
-    .sort((a, b) => b.minOrder - a.minOrder)[0];
+  const [tiers, promotions] = await Promise.all([
+    voucherDao.findInvoiceTiers(),
+    voucherDao.findProductPromotions(),
+  ]);
+  const todayYmd = voucherService.getTodayYMD();
+  const promoMap = new Map(promotions.map((p) => [p.id, p]));
 
-  const promoDiscount = matchedTier
-    ? matchedTier.discountType === 'percent'
-      ? Math.round((cartSubtotal * matchedTier.discountValue) / 100)
-      : Math.min(matchedTier.discountValue, cartSubtotal)
-    : 0;
+  const isTierEligible = (t) => {
+    if (!t.active || cartSubtotal < t.minOrder) return false;
+    if (!t.promoId) return true;
+    const parent = promoMap.get(t.promoId);
+    if (!parent || parent.status !== 'active') return false;
+    if (parent.startDate && todayYmd < parent.startDate) return false;
+    if (parent.endDate && todayYmd > parent.endDate) return false;
+    return true;
+  };
+
+  const calcTierDiscount = (t) => {
+    if (t.discountType === 'percent') {
+      const raw = Math.round((cartSubtotal * t.discountValue) / 100);
+      return Math.min(cartSubtotal, t.maxDiscount ? Math.min(raw, t.maxDiscount) : raw);
+    }
+    return Math.min(cartSubtotal, t.discountValue);
+  };
+
+  const matchedTier = tiers
+    .filter(isTierEligible)
+    .sort((a, b) => calcTierDiscount(b) - calcTierDiscount(a) || b.minOrder - a.minOrder)[0];
+
+  const promoDiscount = matchedTier ? calcTierDiscount(matchedTier) : 0;
 
   // 2. Xác thực Voucher (nếu khách có nhập mã, kiểm tra hạn dùng + điều kiện đơn tối thiểu)
   let voucherSubtotalDiscount = 0;
   let voucherShippingDiscount = 0;
   let cleanVoucherCode = null;
+  let isSingleUseVoucher = false;
 
   if (voucherCode && String(voucherCode).trim()) {
     const validatedVoucher = await voucherService.validateVoucher({
@@ -70,6 +91,7 @@ export async function createOrder(payload, authUser = null) {
       orderTotal: cartSubtotal,
     });
     cleanVoucherCode = validatedVoucher.code;
+    isSingleUseVoucher = Boolean(validatedVoucher.isSingleUse);
     if (validatedVoucher.type === 'shipping') {
       voucherShippingDiscount = Math.min(shippingFee, validatedVoucher.discount);
     } else {
@@ -96,6 +118,7 @@ export async function createOrder(payload, authUser = null) {
     promoTitle: matchedTier ? matchedTier.title : null,
     matchedTierId: matchedTier ? matchedTier.id : null,
     voucherCode: cleanVoucherCode,
+    isSingleUseVoucher,
     totalAmount: computedTotalAmount,
     note: String(note || '').trim(),
     items,

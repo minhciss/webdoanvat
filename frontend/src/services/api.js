@@ -178,24 +178,52 @@ export const api = {
       }),
     deleteProductPromo: (id) =>
       request(`/promotions/product/${encodeURIComponent(id)}`, { method: 'DELETE' }),
-    toggleProductInPromo: (promoId, productId) =>
+    toggleProductInPromo: (promoId, productId, body = {}) =>
       request(
         `/promotions/product/${encodeURIComponent(promoId)}/items/${encodeURIComponent(productId)}`,
-        { method: 'POST' }
+        { method: 'POST', body: JSON.stringify(body) }
       ),
+    upsertProductInPromo: (promoId, productId, body) =>
+      request(
+        `/promotions/product/${encodeURIComponent(promoId)}/items/${encodeURIComponent(productId)}`,
+        { method: 'PUT', body: JSON.stringify(body) }
+      ),
+    removeProductFromPromo: (promoId, productId) =>
+      request(
+        `/promotions/product/${encodeURIComponent(promoId)}/items/${encodeURIComponent(productId)}`,
+        { method: 'DELETE' }
+      ),
+    createInvoiceTier: (body) =>
+      request('/promotions/tiers', { method: 'POST', body: JSON.stringify(body) }),
     updateInvoiceTier: (id, body) =>
       request(`/promotions/tiers/${encodeURIComponent(id)}`, {
         method: 'PUT',
         body: JSON.stringify(body),
       }),
+    deleteInvoiceTier: (id) =>
+      request(`/promotions/tiers/${encodeURIComponent(id)}`, { method: 'DELETE' }),
     toggleInvoiceTier: (id) =>
       request(`/promotions/tiers/${encodeURIComponent(id)}/toggle`, {
         method: 'PATCH',
       }),
     createSingleUseCampaign: (body) =>
       request('/promotions/campaigns', { method: 'POST', body: JSON.stringify(body) }),
+    toggleSingleUseCampaign: (id) =>
+      request(`/promotions/campaigns/${encodeURIComponent(id)}/toggle`, {
+        method: 'PATCH',
+      }),
     deleteSingleUseCampaign: (id) =>
       request(`/promotions/campaigns/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+    addSingleUseVoucher: (campaignId, body) =>
+      request(`/promotions/campaigns/${encodeURIComponent(campaignId)}/vouchers`, {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
+    deleteSingleUseVoucher: (campaignId, code) =>
+      request(
+        `/promotions/campaigns/${encodeURIComponent(campaignId)}/vouchers/${encodeURIComponent(code)}`,
+        { method: 'DELETE' }
+      ),
     toggleSingleUseVoucher: (campaignId, code) =>
       request(
         `/promotions/campaigns/${encodeURIComponent(campaignId)}/vouchers/${encodeURIComponent(code)}/toggle`,

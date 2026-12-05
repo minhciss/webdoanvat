@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
-import { ShieldCheck, Lock, Mail, Eye, EyeOff, ArrowLeft, AlertCircle } from 'lucide-react';
+import { ShieldCheck, Lock, Mail, Eye, EyeOff, AlertCircle } from 'lucide-react';
 
 export default function AdminLoginGate() {
-  const { user, login, logout, setViewMode } = useApp();
+  const { user, login, logout } = useApp();
 
   const [email, setEmail] = useState('admin@anvatpro.vn');
   const [password, setPassword] = useState('');
@@ -118,15 +118,6 @@ export default function AdminLoginGate() {
             {isSubmitting ? 'Đang xác thực...' : 'Đăng Nhập Vào Quản Trị'}
           </button>
         </form>
-
-        <button
-          type="button"
-          onClick={() => setViewMode('customer')}
-          className="w-full py-2.5 border border-slate-200 hover:bg-slate-50 text-slate-600 font-bold text-xs rounded-2xl transition flex items-center justify-center gap-1.5 cursor-pointer"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          <span>Quay Lại Trang Mua Hàng</span>
-        </button>
       </div>
     </div>
   );

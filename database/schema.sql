@@ -248,15 +248,16 @@ CREATE TABLE IF NOT EXISTS `customer_ranks` (
     `badge_color` VARCHAR(20) DEFAULT '#gray'
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 13. BẢNG CHƯƠNG TRÌNH KHUYẾN MÃI THEO SẢN PHẨM (PRODUCT_PROMOTIONS)
+-- 13. BẢNG CHƯƠNG TRÌNH KHUYẾN MÃI (PRODUCT_PROMOTIONS)
 CREATE TABLE IF NOT EXISTS `product_promotions` (
     `id` VARCHAR(50) NOT NULL PRIMARY KEY,
+    `code` VARCHAR(30) NULL UNIQUE,
     `name` VARCHAR(255) NOT NULL,
     `type` VARCHAR(50) DEFAULT 'product',
     `start_date` DATE NOT NULL,
     `end_date` DATE NOT NULL,
     `discount_type` ENUM('percent', 'fixed') DEFAULT 'percent',
-    `discount_value` DECIMAL(12, 2) NOT NULL,
+    `discount_value` DECIMAL(12, 2) NOT NULL DEFAULT 0,
     `status` ENUM('active', 'upcoming', 'expired', 'paused') DEFAULT 'active',
     `banner_tag` VARCHAR(150) NULL,
     `description` TEXT NULL,
@@ -270,6 +271,9 @@ CREATE TABLE IF NOT EXISTS `product_promotions` (
 CREATE TABLE IF NOT EXISTS `product_promotion_items` (
     `promo_id` VARCHAR(50) NOT NULL,
     `product_id` VARCHAR(50) NOT NULL,
+    `discount_type` ENUM('percent', 'fixed') DEFAULT 'percent',
+    `discount_value` DECIMAL(12, 2) NULL,
+    `note` VARCHAR(255) NULL,
     PRIMARY KEY (`promo_id`, `product_id`),
     CONSTRAINT `fk_promo_items_promo`
         FOREIGN KEY (`promo_id`) REFERENCES `product_promotions` (`id`)
@@ -282,10 +286,12 @@ CREATE TABLE IF NOT EXISTS `product_promotion_items` (
 -- 15. BẢNG CHIẾT KHẤU THEO MỨC HÓA ĐƠN (INVOICE_TIERS)
 CREATE TABLE IF NOT EXISTS `invoice_tiers` (
     `id` VARCHAR(50) NOT NULL PRIMARY KEY,
+    `promo_id` VARCHAR(50) NULL,
     `level` INT NOT NULL,
     `min_order` DECIMAL(12, 2) NOT NULL,
     `discount_type` ENUM('fixed', 'percent') DEFAULT 'fixed',
     `discount_value` DECIMAL(12, 2) NOT NULL,
+    `max_discount` DECIMAL(12, 2) NULL,
     `title` VARCHAR(150) NOT NULL,
     `subtitle` VARCHAR(255) NULL,
     `gift` VARCHAR(255) NULL,
@@ -294,23 +300,34 @@ CREATE TABLE IF NOT EXISTS `invoice_tiers` (
     `active` BOOLEAN DEFAULT TRUE,
     `applied_count` INT DEFAULT 0,
     `total_discount_given` DECIMAL(12, 2) DEFAULT 0,
-    `description` TEXT NULL
+    `description` TEXT NULL,
+    CONSTRAINT `fk_invoice_tiers_promo`
+        FOREIGN KEY (`promo_id`) REFERENCES `product_promotions` (`id`)
+        ON DELETE CASCADE ON UPDATE CASCADE,
+    INDEX `idx_invoice_tiers_promo` (`promo_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 16. BẢNG ĐỢT VOUCHER XÀI 1 LẦN (SINGLE_USE_CAMPAIGNS)
 CREATE TABLE IF NOT EXISTS `single_use_campaigns` (
     `id` VARCHAR(50) NOT NULL PRIMARY KEY,
+    `promo_id` VARCHAR(50) NULL,
     `title` VARCHAR(255) NOT NULL,
     `prefix` VARCHAR(30) NOT NULL,
     `total_count` INT NOT NULL DEFAULT 100,
     `valid_days` INT NOT NULL DEFAULT 30,
     `start_date` DATE NOT NULL,
     `expiry_date` DATE NOT NULL,
+    `discount_type` ENUM('fixed', 'percent') DEFAULT 'fixed',
     `discount_value` DECIMAL(12, 2) NOT NULL,
+    `max_discount` DECIMAL(12, 2) NULL,
     `min_order` DECIMAL(12, 2) NOT NULL DEFAULT 0,
     `description` TEXT NULL,
     `status` ENUM('active', 'paused', 'expired') DEFAULT 'active',
-    `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT `fk_single_campaigns_promo`
+        FOREIGN KEY (`promo_id`) REFERENCES `product_promotions` (`id`)
+        ON DELETE CASCADE ON UPDATE CASCADE,
+    INDEX `idx_single_campaigns_promo` (`promo_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 17. BẢNG CHI TIẾT MÃ VOUCHER XÀI 1 LẦN (SINGLE_USE_VOUCHERS)
@@ -318,7 +335,9 @@ CREATE TABLE IF NOT EXISTS `single_use_vouchers` (
     `id` VARCHAR(50) NOT NULL PRIMARY KEY,
     `campaign_id` VARCHAR(50) NOT NULL,
     `code` VARCHAR(50) NOT NULL UNIQUE,
+    `discount_type` ENUM('fixed', 'percent') DEFAULT 'fixed',
     `discount_value` DECIMAL(12, 2) NOT NULL,
+    `max_discount` DECIMAL(12, 2) NULL,
     `min_order` DECIMAL(12, 2) NOT NULL DEFAULT 0,
     `is_used` BOOLEAN DEFAULT FALSE,
     `used_by` VARCHAR(150) NULL,

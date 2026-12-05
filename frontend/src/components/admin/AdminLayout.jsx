@@ -8,13 +8,12 @@ import {
   PackageCheck,
   Ticket,
   TicketPercent,
+  Tag,
+  Receipt,
   MessageSquare,
   FileClock,
-  ArrowLeft,
   Bell,
-  ShieldCheck,
   LogOut,
-  Sparkles,
   Flame,
   BarChart3,
   GraduationCap,
@@ -24,10 +23,8 @@ export default function AdminLayout({ children }) {
   const {
     adminTab,
     setAdminTab,
-    setViewMode,
     orders,
     products,
-    user,
     logout,
     customers,
   } = useApp();
@@ -60,10 +57,28 @@ export default function AdminLayout({ children }) {
       badge: lowStockCount > 0 ? lowStockCount : null,
       badgeColor: 'bg-amber-600',
     },
-    { id: 'vouchers', label: 'Quản Lý CTKM & Voucher', icon: TicketPercent },
+    {
+      id: 'vouchers',
+      label: 'Chương trình khuyến mãi',
+      icon: TicketPercent,
+      children: [
+        { id: 'promo-products', label: 'Giảm sản phẩm', icon: Tag },
+        { id: 'promo-invoices', label: 'Giảm hóa đơn', icon: Receipt },
+        { id: 'promo-vouchers', label: 'Voucher xài 1 lần', icon: Ticket },
+      ],
+    },
     { id: 'reviews', label: 'Đánh Giá & Phản Hồi', icon: MessageSquare },
     { id: 'logs', label: 'Nhật Ký Hệ Thống (Audit)', icon: FileClock },
   ];
+
+  const activeNavLabel = (() => {
+    for (const item of navItems) {
+      if (item.id === adminTab) return item.label;
+      const sub = item.children?.find((c) => c.id === adminTab);
+      if (sub) return `${item.label} • ${sub.label}`;
+    }
+    return '';
+  })();
 
   return (
     <div className="print-layout-root min-h-screen bg-slate-100 flex flex-col md:flex-row text-slate-800">
@@ -85,63 +100,75 @@ export default function AdminLayout({ children }) {
                 </span>
               </div>
             </div>
-
-            <button
-              onClick={() => setViewMode('customer')}
-              className="p-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white rounded-md transition"
-              title="Về giao diện khách hàng"
-            >
-              <ArrowLeft className="w-4 h-4" />
-            </button>
           </div>
 
           {/* Navigation Items */}
           <nav className="p-2 space-y-1">
             {navItems.map((item) => {
               const Icon = item.icon;
-              const isActive = adminTab === item.id;
+              const isParentGroupActive =
+                adminTab === item.id || item.children?.some((c) => c.id === adminTab);
+              const isExactActive = adminTab === item.id;
 
               return (
-                <button
-                  key={item.id}
-                  onClick={() => setAdminTab(item.id)}
-                  className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-semibold transition text-left ${
-                    isActive
-                      ? 'bg-orange-600 text-white shadow-2xs'
-                      : 'text-slate-400 hover:bg-slate-800 hover:text-white'
-                  }`}
-                >
-                  <div className="flex items-center gap-2.5">
-                    <Icon className="w-4 h-4" />
-                    <span>{item.label}</span>
-                  </div>
+                <div key={item.id} className="space-y-1">
+                  <button
+                    onClick={() => setAdminTab(item.id)}
+                    className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-semibold transition text-left ${
+                      isExactActive
+                        ? 'bg-orange-600 text-white shadow-2xs'
+                        : isParentGroupActive
+                          ? 'bg-slate-800 text-white'
+                          : 'text-slate-400 hover:bg-slate-800 hover:text-white'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <Icon className="w-4 h-4 shrink-0" />
+                      <span>{item.label}</span>
+                    </div>
 
-                  {item.badge && (
-                    <span
-                      className={`text-[10px] text-white font-bold px-1.5 py-0.2 rounded ${
-                        item.badgeColor || 'bg-orange-600'
-                      }`}
-                    >
-                      {item.badge}
-                    </span>
+                    {item.badge && (
+                      <span
+                        className={`text-[10px] text-white font-bold px-1.5 py-0.2 rounded ${
+                          item.badgeColor || 'bg-orange-600'
+                        }`}
+                      >
+                        {item.badge}
+                      </span>
+                    )}
+                  </button>
+
+                  {item.children && (
+                    <div className="ml-4 pl-2.5 border-l border-slate-700/80 space-y-0.5">
+                      {item.children.map((sub) => {
+                        const SubIcon = sub.icon;
+                        const isSubActive = adminTab === sub.id;
+                        return (
+                          <button
+                            key={sub.id}
+                            onClick={() => setAdminTab(sub.id)}
+                            className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition text-left ${
+                              isSubActive
+                                ? 'bg-orange-600 text-white shadow-2xs'
+                                : 'text-slate-400 hover:bg-slate-800/80 hover:text-white'
+                            }`}
+                          >
+                            <SubIcon className="w-3.5 h-3.5 shrink-0" />
+                            <span>{sub.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
                   )}
-                </button>
+                </div>
               );
             })}
           </nav>
         </div>
 
-        {/* Bottom Profile info & Return Button */}
-        <div className="p-3 border-t border-slate-800 space-y-2">
-          <button
-            onClick={() => setViewMode('customer')}
-            className="w-full py-1.5 bg-slate-800 hover:bg-slate-750 text-orange-300 rounded-lg text-xs font-semibold transition flex items-center justify-center gap-1.5 border border-slate-700"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Xem Giao Diện Khách Hàng</span>
-          </button>
-
-          <div className="flex items-center justify-between pt-1 text-xs">
+        {/* Bottom Profile info */}
+        <div className="p-3 border-t border-slate-800">
+          <div className="flex items-center justify-between text-xs">
             <div className="flex items-center gap-2">
               <div className="w-7 h-7 rounded-md bg-orange-600 text-white font-bold text-xs flex items-center justify-center">
                 AD
@@ -153,11 +180,8 @@ export default function AdminLayout({ children }) {
             </div>
 
             <button
-              onClick={() => {
-                logout();
-                setViewMode('customer');
-              }}
-              className="text-slate-400 hover:text-red-400 p-1 rounded transition"
+              onClick={logout}
+              className="text-slate-400 hover:text-red-400 p-1 rounded transition cursor-pointer"
               title="Đăng xuất"
             >
               <LogOut className="w-4 h-4" />
@@ -172,7 +196,7 @@ export default function AdminLayout({ children }) {
         <header className="no-print bg-white border-b border-slate-200 px-6 py-3 flex items-center justify-between sticky top-0 z-30 shadow-2xs">
           <div className="flex items-center gap-3">
             <h1 className="text-sm font-bold text-slate-900 uppercase tracking-wide">
-              {navItems.find((i) => i.id === adminTab)?.label}
+              {activeNavLabel}
             </h1>
             <span className="text-[11px] bg-slate-100 text-slate-700 font-semibold px-2 py-0.5 rounded border border-slate-200">
               Đồ Án CNPM 2026-2027

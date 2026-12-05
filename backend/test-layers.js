@@ -144,6 +144,64 @@ async function run() {
     assert.strictEqual(fePromo.calculateTierDiscount(350000, tier), 35000);
   });
 
+  test('Frontend promotions hỗ trợ giảm giá riêng từng món & lọc mức hóa đơn theo trạng thái CTKM', () => {
+    const promos = [
+      {
+        id: 'CT-ACTIVE',
+        status: 'active',
+        discountType: 'percent',
+        discountValue: 10,
+        startDate: '2026-12-01',
+        endDate: '2026-12-31',
+        appliedProductIds: ['BT-01', 'BT-02'],
+        items: [
+          { productId: 'BT-01', discountType: 'percent', discountValue: 25 },
+          { productId: 'BT-02', discountType: 'fixed', discountValue: 5000 },
+        ],
+      },
+      {
+        id: 'CT-PAUSED',
+        status: 'paused',
+        discountType: 'percent',
+        discountValue: 50,
+        startDate: '2026-12-01',
+        endDate: '2026-12-31',
+        appliedProductIds: ['BT-01'],
+      },
+    ];
+
+    const p1 = fePromo.getProductEffectivePricing({ id: 'BT-01', price: 40000 }, promos, '2026-12-05');
+    assert.strictEqual(p1.effectivePrice, 30000);
+    assert.strictEqual(p1.promoDiscount, 10000);
+
+    const p2 = fePromo.getProductEffectivePricing({ id: 'BT-02', price: 28000 }, promos, '2026-12-05');
+    assert.strictEqual(p2.effectivePrice, 23000);
+    assert.strictEqual(p2.promoDiscount, 5000);
+
+    const tiers = [
+      {
+        id: 'T-PAUSED',
+        promoId: 'CT-PAUSED',
+        minOrder: 100000,
+        discountType: 'fixed',
+        discountValue: 90000,
+        active: true,
+      },
+      {
+        id: 'T-ACTIVE',
+        promoId: 'CT-ACTIVE',
+        minOrder: 200000,
+        discountType: 'percent',
+        discountValue: 10,
+        maxDiscount: 30000,
+        active: true,
+      },
+    ];
+    const matched = fePromo.getMatchedInvoiceTier(400000, tiers, promos, '2026-12-05');
+    assert.strictEqual(matched.id, 'T-ACTIVE');
+    assert.strictEqual(fePromo.calculateTierDiscount(400000, matched), 30000);
+  });
+
   // 5. Database schema.sql & seed.sql integrity checks
   test('database/schema.sql & seed.sql đầy đủ bảng & khớp tài khoản kiểm thử', () => {
     const schemaSql = fs.readFileSync(path.join(ROOT_DIR, 'database', 'schema.sql'), 'utf8');
