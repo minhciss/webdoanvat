@@ -22,64 +22,128 @@ import {
   Award,
   Layers,
   Sparkles,
+  Code2,
+  Plus,
+  Trash2,
 } from 'lucide-react';
 import {
   PeriodRevenueChart,
   QuarterlyFinancialChart,
+  Monthly3YearsChart,
   ProductRevenueChart,
   ProductTop10BarChart,
   AdvancedSearchChart,
 } from './ReportCharts';
+import {
+  buildAst,
+  evalAstOnRecord,
+  hasStructuredQuery,
+  ORDER_EXPRESSION_FIELDS,
+  buildExpressionFromRules,
+} from '../../utils/searchExpression';
+import { api } from '../../services/api';
+
+const TOP_PRODUCT_COLORS = [
+  '#0ea5e9',
+  '#f59e0b',
+  '#10b981',
+  '#8b5cf6',
+  '#f43f5e',
+  '#06b6d4',
+  '#ec4899',
+  '#84cc16',
+  '#6366f1',
+  '#ea580c',
+];
+
+const ORDER_SEARCH_FIELDS = [
+  { key: 'tong_tien', label: 'Tổng tiền (đ)', type: 'number' },
+  { key: 'giam_gia', label: 'Giảm giá (đ)', type: 'number' },
+  { key: 'phi_ship', label: 'Phí ship (đ)', type: 'number' },
+  { key: 'trang_thai', label: 'Trạng thái', type: 'string' },
+  { key: 'thanh_toan', label: 'Thanh toán', type: 'string' },
+  { key: 'khach_hang', label: 'Khách hàng', type: 'string' },
+  { key: 'sdt', label: 'Số ĐT', type: 'string' },
+  { key: 'ngay', label: 'Ngày đặt (YYYY-MM-DD)', type: 'string' },
+  { key: 'ma_don', label: 'Mã đơn', type: 'string' },
+];
 
 export default function AdminReports() {
-  const { orders, products, addProduct, showToast } = useApp();
+  const { orders, products, importProductsFromExcel, showToast } = useApp();
 
   // Tab điều hướng báo cáo:
   // 'period' | 'quarterly' | 'products' | 'search'
   const [activeReportTab, setActiveReportTab] = useState('period');
 
-  // 1. Khoảng thời gian thống kê
-  const [startDate, setStartDate] = useState('2026-10-01');
-  const [endDate, setEndDate] = useState('2026-10-31');
+  // 1. Khoảng thời gian thống kê (mặc định cả năm hiện tại)
+  const [startDate, setStartDate] = useState(() => `${new Date().getFullYear()}-01-01`);
+  const [endDate, setEndDate] = useState(() => `${new Date().getFullYear()}-12-31`);
 
   // 2. Năm tài chính
-  const [selectedYear, setSelectedYear] = useState('2026');
+  const [selectedYear, setSelectedYear] = useState(() => String(new Date().getFullYear()));
 
-  // 3. Tra cứu hóa đơn nâng cao
+  // 3. Tra cứu hóa đơn nâng cao (hỗ trợ AND / OR / < / > / <= / >=)
   const [searchKeyword, setSearchKeyword] = useState('');
   const [priceFrom, setPriceFrom] = useState('');
   const [priceTo, setPriceTo] = useState('');
   const [filterStatus, setFilterStatus] = useState('all');
   const [filterPayment, setFilterPayment] = useState('all');
+  const [advExpression, setAdvExpression] = useState('');
+  const [advRules, setAdvRules] = useState([
+    { id: 1, logic: 'AND', field: 'tong_tien', fieldType: 'number', operator: '>=', value: '120000' },
+    { id: 2, logic: 'AND', field: 'trang_thai', fieldType: 'string', operator: '=', value: 'completed' },
+  ]);
+  const [backendSearchOrders, setBackendSearchOrders] = useState(null);
+  const [isQueryingBackend, setIsQueryingBackend] = useState(false);
 
   const fileInputRef = useRef(null);
 
-  // -------------------------------------------------------------
-  // 4. THỐNG KÊ THEO SẢN PHẨM (YÊU CẦU 4)
-  // - Năm hiện hành, quý hiện hành
-  // - Bộ lọc radio: theo quý, khoảng thời gian (3/6/8 tháng), nhập năm, from-to date
-  // - Bảng số liệu top 10 (co lại 2/3) + Xem tất cả số liệu món ăn
-  // - Biểu đồ cột bên phải (1/3) đối chiếu trực tiếp
-  // -------------------------------------------------------------
-  const currentYear = 2026;
-  const currentQuarter = 4; // Tháng 11/2026 thuộc Quý 4
+  // Helper trích xuất năm, tháng, quý, YYYY-MM-DD an toàn (tránh lệch múi giờ UTC)
+  const parseOrderDateInfo = (dateStr) => {
+    const raw = String(dateStr || '').trim();
+    const match = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (match) {
+      const year = Number(match[1]);
+      const month = Number(match[2]);
+      const day = Number(match[3]);
+      return {
+        year,
+        month,
+        day,
+        quarter: Math.ceil(month / 3),
+        ymd: `${match[1]}-${match[2]}-${match[3]}`,
+      };
+    }
+    const parsed = raw ? new Date(raw) : new Date();
+    const d = Number.isNaN(parsed.getTime()) ? new Date() : parsed;
+    const year = d.getFullYear();
+    const month = d.getMonth() + 1;
+    const day = d.getDate();
+    return {
+      year,
+      month,
+      day,
+      quarter: Math.ceil(month / 3),
+      ymd: `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`,
+    };
+  };
 
-  // Bộ lọc Radio: 'quarter' | 'time_span' | 'custom_year' | 'date_range'
-  const [productFilterMode, setProductFilterMode] = useState('quarter');
-  const [selectedQuarter, setSelectedQuarter] = useState(4); // Mặc định Quý 4 hiện hành
-  const [timeSpanMonths, setTimeSpanMonths] = useState(3); // 3, 6, 8 tháng
-  const [inputYear, setInputYear] = useState('2026'); // Năm nhập
-  const [prodStartDate, setProdStartDate] = useState('2026-10-01');
-  const [prodEndDate, setProdEndDate] = useState('2026-12-31');
+  // -------------------------------------------------------------
+  // 4. THỐNG KÊ TOP 10 SẢN PHẨM THEO THÁNG / QUÝ / NĂM (4 QUÝ x 10 CỘT)
+  // -------------------------------------------------------------
+  const [currentYear] = useState(() => new Date().getFullYear());
 
-  // Toggle xem Top 10 vs Xem tất cả số liệu món ăn
+  const [productPeriodMode, setProductPeriodMode] = useState('quarter'); // 'month' | 'quarter' | 'year'
+  const [inputYear, setInputYear] = useState(() => String(new Date().getFullYear()));
+  const [selectedProductFilter, setSelectedProductFilter] = useState('all'); // 'all' | product.id
   const [showAllProducts, setShowAllProducts] = useState(false);
-  const [hoveredProductIndex, setHoveredProductIndex] = useState(null);
+  const [hoveredProductId, setHoveredProductId] = useState(null);
 
   // Phím tắt chọn nhanh khoảng thời gian
   const setQuickRange = (type) => {
     const today = new Date();
-    const formatYMD = (d) => d.toISOString().split('T')[0];
+    const formatYMD = (d) =>
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
     if (type === 'today') {
       const dStr = formatYMD(today);
@@ -102,28 +166,40 @@ export default function AdminReports() {
   };
 
   // =========================================================================
-  // TÍNH TOÁN DỮ LIỆU THỐNG KÊ (MEMOIZED IN-MEMORY CACHE)
+  // TÍNH TOÁN DỮ LIỆU THỐNG KÊ THỰC TẾ TỪ ORDERS + ORDER_ITEMS + PRODUCTS
   // =========================================================================
 
-  // Thống kê doanh thu theo khoảng thời gian
-  const periodStats = useMemo(() => {
-    const start = new Date(startDate);
-    const end = new Date(endDate);
-    end.setHours(23, 59, 59, 999);
+  // Bảng tra cứu giá vốn thực tế theo từng sản phẩm
+  const productCostMap = useMemo(() => {
+    const map = {};
+    products.forEach((p) => {
+      map[p.id] = Number(p.costPrice) || 0;
+    });
+    return map;
+  }, [products]);
 
+  const computeOrderCost = (order) => {
+    return (order.items || []).reduce((sum, item) => {
+      const unitCost =
+        item.costPrice != null ? Number(item.costPrice) : Number(productCostMap[item.id]) || 0;
+      return sum + unitCost * (Number(item.quantity) || 0);
+    }, 0);
+  };
+
+  // Thống kê doanh thu & tổng dư thực tế theo khoảng thời gian
+  const periodStats = useMemo(() => {
     const filtered = orders.filter((o) => {
-      const oDate = o.orderDate ? new Date(o.orderDate) : new Date('2026-10-25');
-      return oDate >= start && oDate <= end;
+      const { ymd } = parseOrderDateInfo(o.orderDate);
+      return (!startDate || ymd >= startDate) && (!endDate || ymd <= endDate);
     });
 
     const totalOrders = filtered.length;
     const completedOrders = filtered.filter((o) => o.status === 'completed');
-    const totalRevenue = completedOrders.reduce((sum, o) => sum + (o.totalAmount || 0), 0);
-    const avgOrderValue = completedOrders.length > 0 ? Math.round(totalRevenue / completedOrders.length) : 0;
-    
-    // Chi phí vốn nguyên liệu (~55%) & Lợi nhuận gộp
-    const totalCost = Math.round(totalRevenue * 0.55);
+    const totalRevenue = completedOrders.reduce((sum, o) => sum + (Number(o.totalAmount) || 0), 0);
+    const totalCost = completedOrders.reduce((sum, o) => sum + computeOrderCost(o), 0);
     const netProfit = totalRevenue - totalCost;
+    const avgOrderValue =
+      completedOrders.length > 0 ? Math.round(totalRevenue / completedOrders.length) : 0;
 
     return {
       filteredOrders: filtered,
@@ -134,174 +210,432 @@ export default function AdminReports() {
       netProfit,
       avgOrderValue,
     };
-  }, [orders, startDate, endDate]);
+  }, [orders, startDate, endDate, productCostMap]);
 
-  // Báo cáo tài chính theo Quý & Năm
+  // 3 năm gần nhất tính từ năm hiện tại (vd: 2024, 2025, 2026)
+  const recent3Years = useMemo(
+    () => [currentYear - 2, currentYear - 1, currentYear],
+    [currentYear]
+  );
+
+  // Báo cáo tài chính THỰC TẾ theo 4 Quý của năm được chọn
   const quarterlyStats = useMemo(() => {
-    const quarters = [
-      { quarter: 'Quý 1 (Tháng 1 - 3)', revenue: 45200000, cost: 24860000, profit: 20340000, margin: '45.0%' },
-      { quarter: 'Quý 2 (Tháng 4 - 6)', revenue: 62400000, cost: 34320000, profit: 28080000, margin: '45.0%' },
-      { quarter: 'Quý 3 (Tháng 7 - 9)', revenue: 58900000, cost: 32395000, profit: 26505000, margin: '45.0%' },
-      { quarter: 'Quý 4 (Tháng 10 - 12)', revenue: 81500000, cost: 44825000, profit: 36675000, margin: '45.0%' },
+    const targetYearNum = Number(selectedYear) || currentYear;
+    const quarterDefs = [
+      { quarterNum: 1, quarter: 'Quý 1 (Tháng 1 - 3)', orderCount: 0, revenue: 0, cost: 0 },
+      { quarterNum: 2, quarter: 'Quý 2 (Tháng 4 - 6)', orderCount: 0, revenue: 0, cost: 0 },
+      { quarterNum: 3, quarter: 'Quý 3 (Tháng 7 - 9)', orderCount: 0, revenue: 0, cost: 0 },
+      { quarterNum: 4, quarter: 'Quý 4 (Tháng 10 - 12)', orderCount: 0, revenue: 0, cost: 0 },
     ];
+
+    orders.forEach((o) => {
+      if (o.status !== 'completed') return;
+      const { year, quarter } = parseOrderDateInfo(o.orderDate);
+      if (year !== targetYearNum || quarter < 1 || quarter > 4) return;
+      const q = quarterDefs[quarter - 1];
+      q.orderCount += 1;
+      q.revenue += Number(o.totalAmount) || 0;
+      q.cost += computeOrderCost(o);
+    });
+
+    const quarters = quarterDefs.map((q) => {
+      const profit = q.revenue - q.cost;
+      const margin = q.revenue > 0 ? `${((profit / q.revenue) * 100).toFixed(1)}%` : '0.0%';
+      return { ...q, profit, margin };
+    });
 
     const totalRevenue = quarters.reduce((s, q) => s + q.revenue, 0);
     const totalCost = quarters.reduce((s, q) => s + q.cost, 0);
     const totalProfit = totalRevenue - totalCost;
+    const totalOrders = quarters.reduce((s, q) => s + q.orderCount, 0);
+    const overallMargin =
+      totalRevenue > 0 ? `${((totalProfit / totalRevenue) * 100).toFixed(1)}%` : '0.0%';
 
-    return { quarters, totalRevenue, totalCost, totalProfit };
-  }, [selectedYear]);
+    return { quarters, totalRevenue, totalCost, totalProfit, totalOrders, overallMargin };
+  }, [orders, selectedYear, currentYear, productCostMap]);
 
-  // Phân tích doanh thu theo từng món ăn qua các Quý
+  // Bảng thống kê Tổng tiền & Tổng dư theo THÁNG của 3 năm gần nhất
+  const monthly3YearsStats = useMemo(() => {
+    const rows = Array.from({ length: 12 }, (_, idx) => {
+      const byYear = {};
+      recent3Years.forEach((y) => {
+        byYear[y] = { orderCount: 0, revenue: 0, cost: 0, profit: 0 };
+      });
+      return { month: idx + 1, byYear, totalRevenue: 0, totalProfit: 0 };
+    });
+
+    orders.forEach((o) => {
+      if (o.status !== 'completed') return;
+      const { year, month } = parseOrderDateInfo(o.orderDate);
+      if (!recent3Years.includes(year) || month < 1 || month > 12) return;
+      const cell = rows[month - 1].byYear[year];
+      const rev = Number(o.totalAmount) || 0;
+      const cost = computeOrderCost(o);
+      cell.orderCount += 1;
+      cell.revenue += rev;
+      cell.cost += cost;
+      cell.profit = cell.revenue - cell.cost;
+    });
+
+    rows.forEach((row) => {
+      row.totalRevenue = recent3Years.reduce((s, y) => s + row.byYear[y].revenue, 0);
+      row.totalProfit = recent3Years.reduce((s, y) => s + row.byYear[y].profit, 0);
+    });
+
+    return rows;
+  }, [orders, recent3Years, productCostMap]);
+
+  // Bảng thống kê Tổng tiền & Tổng dư theo NĂM (3 năm gần nhất)
+  const yearlyStats = useMemo(() => {
+    return recent3Years.map((y) => {
+      let orderCount = 0;
+      let revenue = 0;
+      let cost = 0;
+      orders.forEach((o) => {
+        if (o.status !== 'completed') return;
+        const { year } = parseOrderDateInfo(o.orderDate);
+        if (year !== y) return;
+        orderCount += 1;
+        revenue += Number(o.totalAmount) || 0;
+        cost += computeOrderCost(o);
+      });
+      const profit = revenue - cost;
+      const margin = revenue > 0 ? `${((profit / revenue) * 100).toFixed(1)}%` : '0.0%';
+      return { year: y, orderCount, revenue, cost, profit, margin };
+    });
+  }, [orders, recent3Years, productCostMap]);
+
+  // Phân tích doanh thu thực tế theo từng món ăn qua 4 Quý (tổng hợp từ đơn hoàn tất)
   const productQuarterStats = useMemo(() => {
-    return products.map((prod) => {
-      const sold = prod.soldCount || 45;
-      const q1Qty = Math.round(sold * 0.18);
-      const q2Qty = Math.round(sold * 0.28);
-      const q3Qty = Math.round(sold * 0.24);
-      const q4Qty = sold - (q1Qty + q2Qty + q3Qty);
+    const targetYearNum = Number(inputYear) || currentYear;
+    const statsMap = new Map();
 
-      const q1Rev = q1Qty * prod.price;
-      const q2Rev = q2Qty * prod.price;
-      const q3Rev = q3Qty * prod.price;
-      const q4Rev = q4Qty * prod.price;
-      const totalRev = q1Rev + q2Rev + q3Rev + q4Rev;
-
-      return {
-        id: prod.id,
-        name: prod.name,
-        price: prod.price,
-        q1Qty,
-        q1Rev,
-        q2Qty,
-        q2Rev,
-        q3Qty,
-        q3Rev,
-        q4Qty,
-        q4Rev,
-        totalSold: sold,
-        totalRev,
-      };
-    }).sort((a, b) => b.totalRev - a.totalRev);
-  }, [products]);
-
-  // -------------------------------------------------------------
-  // TÍNH TOÁN THỐNG KÊ DOANH THU SẢN PHẨM THEO BỘ LỌC ĐA DẠNG
-  // (Theo Quý, 3/6/8 Tháng, Năm, From-To Date - YÊU CẦU 4)
-  // -------------------------------------------------------------
-  const productSalesStats = useMemo(() => {
-    let multiplier = 0.32;
-    let filterLabel = 'Quý 4/2026 (Quý Hiện Hành)';
-
-    if (productFilterMode === 'quarter') {
-      if (selectedQuarter === 1) {
-        multiplier = 0.18;
-        filterLabel = `Quý 1/${inputYear} (01/01 - 31/03)`;
-      } else if (selectedQuarter === 2) {
-        multiplier = 0.26;
-        filterLabel = `Quý 2/${inputYear} (01/04 - 30/06)`;
-      } else if (selectedQuarter === 3) {
-        multiplier = 0.24;
-        filterLabel = `Quý 3/${inputYear} (01/07 - 30/09)`;
-      } else {
-        multiplier = 0.32;
-        filterLabel = `Quý 4/${inputYear} (01/10 - 31/12) - Quý Hiện Hành`;
-      }
-    } else if (productFilterMode === 'time_span') {
-      if (timeSpanMonths === 3) {
-        multiplier = 0.30;
-        filterLabel = 'Khoảng thời gian 3 tháng gần nhất';
-      } else if (timeSpanMonths === 6) {
-        multiplier = 0.55;
-        filterLabel = 'Khoảng thời gian 6 tháng gần nhất';
-      } else if (timeSpanMonths === 8) {
-        multiplier = 0.72;
-        filterLabel = 'Khoảng thời gian 8 tháng gần nhất';
-      }
-    } else if (productFilterMode === 'custom_year') {
-      multiplier = 1.0;
-      filterLabel = `Toàn bộ năm tài chính ${inputYear}`;
-    } else if (productFilterMode === 'date_range') {
-      const s = new Date(prodStartDate);
-      const e = new Date(prodEndDate);
-      const diffDays = Math.max(1, Math.round((e - s) / (1000 * 60 * 60 * 24)));
-      multiplier = Math.min(1.2, Math.max(0.05, diffDays / 365));
-      filterLabel = `Từ ngày ${prodStartDate} đến ${prodEndDate}`;
-    }
-
-    const items = products.map((prod) => {
-      const baseSold = prod.soldCount || 100;
-      const soldQty = Math.max(8, Math.round(baseSold * multiplier));
-      const totalSales = soldQty * prod.price;
-
-      return {
+    products.forEach((prod) => {
+      statsMap.set(prod.id, {
         id: prod.id,
         name: prod.name,
         price: prod.price,
         image: prod.image,
         categoryName: prod.categoryName || 'Món ăn vặt',
-        soldQty,
-        totalSales,
-      };
+        q1Qty: 0,
+        q1Rev: 0,
+        q2Qty: 0,
+        q2Rev: 0,
+        q3Qty: 0,
+        q3Rev: 0,
+        q4Qty: 0,
+        q4Rev: 0,
+        totalSold: 0,
+        totalRev: 0,
+      });
     });
 
-    items.sort((a, b) => b.totalSales - a.totalSales);
-    const totalAllSales = items.reduce((sum, item) => sum + item.totalSales, 0) || 1;
+    orders.forEach((ord) => {
+      if (ord.status !== 'completed') return;
+      const { year, quarter } = parseOrderDateInfo(ord.orderDate);
+      if (year !== targetYearNum) return;
+
+      (ord.items || []).forEach((item) => {
+        const qty = Number(item.quantity) || 0;
+        const unitPrice = Number(item.price) || 0;
+        const rev = qty * unitPrice;
+        if (qty <= 0) return;
+
+        if (!statsMap.has(item.id)) {
+          statsMap.set(item.id, {
+            id: item.id,
+            name: item.name,
+            price: unitPrice,
+            image: item.image || '/images/products/banh_trang_cuon.jpg',
+            categoryName: 'Món ăn vặt',
+            q1Qty: 0,
+            q1Rev: 0,
+            q2Qty: 0,
+            q2Rev: 0,
+            q3Qty: 0,
+            q3Rev: 0,
+            q4Qty: 0,
+            q4Rev: 0,
+            totalSold: 0,
+            totalRev: 0,
+          });
+        }
+
+        const entry = statsMap.get(item.id);
+        entry[`q${quarter}Qty`] += qty;
+        entry[`q${quarter}Rev`] += rev;
+        entry.totalSold += qty;
+        entry.totalRev += rev;
+      });
+    });
+
+    return Array.from(statsMap.values()).sort(
+      (a, b) => b.totalRev - a.totalRev || b.totalSold - a.totalSold
+    );
+  }, [orders, products, inputYear, currentYear]);
+
+  // Danh sách các năm có dữ liệu (phục vụ dropdown Năm & tab Năm)
+  const availableProductYears = useMemo(() => {
+    const yearSet = new Set([2025, 2026, currentYear]);
+    orders.forEach((ord) => {
+      if (ord.status === 'completed') {
+        const { year } = parseOrderDateInfo(ord.orderDate);
+        if (year >= 2020 && year <= 2035) {
+          yearSet.add(year);
+        }
+      }
+    });
+    return Array.from(yearSet).sort((a, b) => b - a); // Giảm dần cho dropdown
+  }, [orders, currentYear]);
+
+  // -------------------------------------------------------------
+  // TÍNH TOÁN THỐNG KÊ TOP 10 SẢN PHẨM THEO THÁNG / QUÝ / NĂM
+  // (Tổng hợp trực tiếp từ đơn hàng status === 'completed')
+  // -------------------------------------------------------------
+  const productSalesStats = useMemo(() => {
+    const targetYearNum = Number(inputYear) || currentYear;
+    const ascYears = [...availableProductYears].sort((a, b) => a - b);
+
+    let periodBuckets = [];
+    if (productPeriodMode === 'month') {
+      periodBuckets = Array.from({ length: 12 }, (_, idx) => {
+        const m = idx + 1;
+        return { key: `m${m}`, label: `T${m}`, fullLabel: `Tháng ${m}` };
+      });
+    } else if (productPeriodMode === 'year') {
+      periodBuckets = ascYears.map((y) => ({
+        key: `y${y}`,
+        label: String(y),
+        fullLabel: `Năm ${y}`,
+      }));
+    } else {
+      periodBuckets = [1, 2, 3, 4].map((q) => ({
+        key: `q${q}`,
+        label: `Q${q}`,
+        fullLabel: `Quý ${q}`,
+      }));
+    }
+
+    const createEmptyBuckets = () =>
+      Object.fromEntries(periodBuckets.map((b) => [b.key, { qty: 0, rev: 0 }]));
+
+    const statsMap = new Map();
+    products.forEach((prod) => {
+      statsMap.set(prod.id, {
+        id: prod.id,
+        name: prod.name,
+        price: prod.price,
+        image: prod.image,
+        categoryName: prod.categoryName || 'Món ăn vặt',
+        buckets: createEmptyBuckets(),
+        periodQty: 0,
+        periodRev: 0,
+      });
+    });
+
+    let matchedOrdersCount = 0;
+
+    orders.forEach((ord) => {
+      if (ord.status !== 'completed') return;
+      const { year, month, quarter } = parseOrderDateInfo(ord.orderDate);
+      if (productPeriodMode !== 'year' && year !== targetYearNum) return;
+
+      const bucketKey =
+        productPeriodMode === 'month'
+          ? `m${month}`
+          : productPeriodMode === 'year'
+          ? `y${year}`
+          : `q${quarter}`;
+
+      matchedOrdersCount += 1;
+
+      (ord.items || []).forEach((item) => {
+        const prodId = item.id || item.productId;
+        const qty = Number(item.quantity) || 0;
+        const unitPrice = Number(item.price) || 0;
+        if (!prodId || qty <= 0) return;
+
+        if (!statsMap.has(prodId)) {
+          statsMap.set(prodId, {
+            id: prodId,
+            name: item.name || 'Món ăn vặt',
+            price: unitPrice,
+            image: item.image || '/images/products/banh_trang_cuon.jpg',
+            categoryName: 'Món ăn vặt',
+            buckets: createEmptyBuckets(),
+            periodQty: 0,
+            periodRev: 0,
+          });
+        }
+
+        const entry = statsMap.get(prodId);
+        const rev = qty * unitPrice;
+        if (entry.buckets[bucketKey]) {
+          entry.buckets[bucketKey].qty += qty;
+          entry.buckets[bucketKey].rev += rev;
+        }
+        entry.periodQty += qty;
+        entry.periodRev += rev;
+      });
+    });
+
+    const items = Array.from(statsMap.values()).sort(
+      (a, b) => b.periodRev - a.periodRev || b.periodQty - a.periodQty
+    );
+
+    const totalAllSales = items.reduce((sum, item) => sum + item.periodRev, 0);
+    const totalAllQty = items.reduce((sum, item) => sum + item.periodQty, 0);
 
     const rankedItems = items.map((item, idx) => ({
       ...item,
       rank: idx + 1,
-      percent: ((item.totalSales / totalAllSales) * 100).toFixed(1),
+      percent: totalAllSales > 0 ? ((item.periodRev / totalAllSales) * 100).toFixed(1) : '0.0',
     }));
 
     const top10 = rankedItems.slice(0, 10);
     const displayed = showAllProducts ? rankedItems : top10;
 
+    const displayedTotals = {
+      buckets: Object.fromEntries(
+        periodBuckets.map((b) => [
+          b.key,
+          {
+            qty: displayed.reduce((sum, item) => sum + (item.buckets[b.key]?.qty || 0), 0),
+            rev: displayed.reduce((sum, item) => sum + (item.buckets[b.key]?.rev || 0), 0),
+          },
+        ])
+      ),
+      periodQty: displayed.reduce((sum, item) => sum + item.periodQty, 0),
+      periodRev: displayed.reduce((sum, item) => sum + item.periodRev, 0),
+    };
+
     return {
-      filterLabel,
+      targetYearNum,
+      periodBuckets,
+      matchedOrdersCount,
       rankedItems,
       top10,
       displayed,
+      displayedTotals,
       totalAllSales,
-      maxTopSales: top10[0]?.totalSales || 1,
+      totalAllQty,
     };
   }, [
+    orders,
     products,
-    productFilterMode,
-    selectedQuarter,
-    timeSpanMonths,
+    availableProductYears,
+    productPeriodMode,
     inputYear,
-    prodStartDate,
-    prodEndDate,
     showAllProducts,
+    currentYear,
   ]);
 
   const handleExportProductStatsExcel = () => {
     try {
       const wb = XLSX.utils.book_new();
-      const data = productSalesStats.rankedItems.map((p) => ({
-        'Thứ Hạng': `Top ${p.rank}`,
-        'Mã Món': p.id,
-        'Tên Món Ăn': p.name,
-        'Danh Mục': p.categoryName,
-        'Đơn Giá (VNĐ)': p.price,
-        'Số Lượng Bán (Phần)': p.soldQty,
-        'Tổng Tiền Bán (VNĐ)': p.totalSales,
-        'Tỷ Trọng Doanh Thu (%)': `${p.percent}%`,
-        'Kỳ Thống Kê': productSalesStats.filterLabel,
-      }));
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(data), 'Top_SanPham_BanChay');
-      XLSX.writeFile(wb, `ThongKe_SanPham_${inputYear}_Q${selectedQuarter}.xlsx`);
+      const rows = productSalesStats.displayed.map((item) => {
+        const row = {
+          'Thứ Hạng': `Top ${item.rank}`,
+          'Mã Món': item.id,
+          'Tên Món Ăn': item.name,
+          'Đơn Giá (VNĐ)': item.price,
+        };
+        productSalesStats.periodBuckets.forEach((b) => {
+          row[`${b.label} - Doanh Thu (VNĐ)`] = item.buckets[b.key]?.rev || 0;
+          row[`${b.label} - Số Lượng`] = item.buckets[b.key]?.qty || 0;
+        });
+        row['Tổng Số Lượng'] = item.periodQty;
+        row['Tổng Cộng Doanh Thu (VNĐ)'] = item.periodRev;
+        row['Tỷ Trọng (%)'] = `${item.percent}%`;
+        return row;
+      });
+
+      const modeTag =
+        productPeriodMode === 'month'
+          ? `TheoThang_${inputYear}`
+          : productPeriodMode === 'year'
+          ? 'TheoNam'
+          : `4Quy_${inputYear}`;
+
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'ThongKe_SanPham');
+      XLSX.writeFile(wb, `ThongKe_Top10_SanPham_${modeTag}.xlsx`);
       showToast('Đã xuất file Excel thống kê sản phẩm thành công!');
     } catch (e) {
       showToast('Lỗi xuất Excel: ' + e.message, 'error');
     }
   };
 
-  // Tra cứu hóa đơn nâng cao (kết hợp các điều kiện lọc)
+  // Tra cứu hóa đơn nâng cao (hỗ trợ AND / OR / < / > / <= / >= + kết hợp lọc thường)
+  const parsedOrderExpression = useMemo(() => {
+    const expr = advExpression.trim()
+      ? advExpression.trim()
+      : hasStructuredQuery(searchKeyword)
+      ? searchKeyword.trim()
+      : '';
+    if (!expr) return { expr: '', ast: null, error: '' };
+    try {
+      return { expr, ast: buildAst(expr, ORDER_EXPRESSION_FIELDS), error: '' };
+    } catch (err) {
+      return { expr, ast: null, error: err.message };
+    }
+  }, [advExpression, searchKeyword]);
+
+  const handleSyncOrderRules = (nextRules) => {
+    setAdvRules(nextRules);
+    setAdvExpression(buildExpressionFromRules(nextRules));
+    setBackendSearchOrders(null);
+  };
+
+  const handleAddOrderRule = () => {
+    handleSyncOrderRules([
+      ...advRules,
+      { id: Date.now(), logic: 'OR', field: 'thanh_toan', fieldType: 'string', operator: '=', value: 'vietqr' },
+    ]);
+  };
+
+  const handleUpdateOrderRule = (id, patch) => {
+    const next = advRules.map((r) => {
+      if (r.id !== id) return r;
+      const merged = { ...r, ...patch };
+      if (patch.field) {
+        const def = ORDER_SEARCH_FIELDS.find((f) => f.key === patch.field);
+        merged.fieldType = def?.type || 'string';
+        if (merged.fieldType === 'string' && !['=', '!=', 'LIKE'].includes(merged.operator)) {
+          merged.operator = '=';
+        }
+      }
+      return merged;
+    });
+    handleSyncOrderRules(next);
+  };
+
+  const handleRemoveOrderRule = (id) => {
+    handleSyncOrderRules(advRules.filter((r) => r.id !== id));
+  };
+
+  const handleRunBackendOrderQuery = async () => {
+    if (!parsedOrderExpression.expr) {
+      setBackendSearchOrders(null);
+      return;
+    }
+    setIsQueryingBackend(true);
+    try {
+      const res = await api.orders.list({ expression: parsedOrderExpression.expr });
+      setBackendSearchOrders(res.data || []);
+      showToast(`MySQL đã lọc ${(res.data || []).length} đơn theo biểu thức!`, 'info');
+    } catch (err) {
+      showToast(err.message || 'Biểu thức chưa hợp lệ khi truy vấn SQL!', 'error');
+    } finally {
+      setIsQueryingBackend(false);
+    }
+  };
+
   const advancedSearchResults = useMemo(() => {
-    return orders.filter((o) => {
-      if (searchKeyword.trim()) {
+    const sourceList = Array.isArray(backendSearchOrders) ? backendSearchOrders : orders;
+    return sourceList.filter((o) => {
+      if (parsedOrderExpression.ast && !Array.isArray(backendSearchOrders)) {
+        if (!evalAstOnRecord(parsedOrderExpression.ast, o)) return false;
+      } else if (!parsedOrderExpression.expr && searchKeyword.trim()) {
         const q = searchKeyword.toLowerCase();
         const match =
           o.id.toLowerCase().includes(q) ||
@@ -313,45 +647,97 @@ export default function AdminReports() {
       if (filterStatus !== 'all' && o.status !== filterStatus) return false;
       if (filterPayment !== 'all' && o.paymentMethod !== filterPayment) return false;
 
-      const amt = o.totalAmount || 0;
+      const amt = Number(o.totalAmount) || 0;
       if (priceFrom && amt < Number(priceFrom)) return false;
       if (priceTo && amt > Number(priceTo)) return false;
 
       return true;
     });
-  }, [orders, searchKeyword, filterStatus, filterPayment, priceFrom, priceTo]);
+  }, [
+    orders,
+    backendSearchOrders,
+    parsedOrderExpression,
+    searchKeyword,
+    filterStatus,
+    filterPayment,
+    priceFrom,
+    priceTo,
+  ]);
 
   // =========================================================================
-  // XUẤT VÀ NHẬP EXCEL (.XLSX)
+  // XUẤT EXCEL ĐẦY ĐỦ 5 SHEET, FILE MẪU VÀ NHẬP EXCEL NẠP VÀO MYSQL DB
   // =========================================================================
   const handleExportExcel = () => {
     try {
       const wb = XLSX.utils.book_new();
 
-      // Sheet 1: Doanh thu theo kỳ
-      const s1Data = periodStats.filteredOrders.map((o) => ({
-        'Mã Đơn Hàng': o.id,
-        'Khách Hàng': o.customerName,
-        'Số Điện Thoại': o.customerPhone,
-        'Thời Gian Đặt': o.orderDate || '2026-10-30',
-        'Hình Thức': o.paymentMethod?.toUpperCase(),
-        'Trạng Thái': o.status,
-        'Tổng Tiền (VNĐ)': o.totalAmount,
-      }));
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(s1Data), 'DoanhThu_TheoKy');
+      // Sheet 1: Doanh thu theo kỳ (có giá vốn & tổng dư thực tế)
+      const s1Data = periodStats.filteredOrders.map((o) => {
+        const cost = computeOrderCost(o);
+        const rev = o.status === 'completed' ? Number(o.totalAmount) || 0 : 0;
+        const profit = o.status === 'completed' ? rev - cost : 0;
+        return {
+          'Mã Đơn Hàng': o.id,
+          'Khách Hàng': o.customerName,
+          'Số Điện Thoại': o.customerPhone,
+          'Thời Gian Đặt': o.orderDate,
+          'Hình Thức': o.paymentMethod?.toUpperCase(),
+          'Trạng Thái': o.status,
+          'Tổng Tiền (VNĐ)': Number(o.totalAmount) || 0,
+          'Giá Vốn (VNĐ)': cost,
+          'Tổng Dư / LN (VNĐ)': profit,
+        };
+      });
+      XLSX.utils.book_append_sheet(
+        wb,
+        XLSX.utils.json_to_sheet(
+          s1Data.length > 0 ? s1Data : [{ 'Thông Báo': `Không có đơn từ ${startDate} đến ${endDate}` }]
+        ),
+        'DoanhThu_TheoKy'
+      );
 
-      // Sheet 2: Báo cáo tài chính theo Quý
-      const s2Data = quarterlyStats.quarters.map((q) => ({
+      // Sheet 2: Thống kê theo Tháng của 3 năm gần nhất
+      const s2MonthlyData = monthly3YearsStats.map((r) => {
+        const row = { 'Tháng': `Tháng ${r.month}` };
+        recent3Years.forEach((y) => {
+          row[`Thu ${y} (VNĐ)`] = r.byYear[y].revenue;
+          row[`Dư/LN ${y} (VNĐ)`] = r.byYear[y].profit;
+        });
+        row['Tổng Thu 3 Năm'] = r.totalRevenue;
+        row['Tổng Dư 3 Năm'] = r.totalProfit;
+        return row;
+      });
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(s2MonthlyData), 'Thang_3NamGanNhat');
+
+      // Sheet 3: Báo cáo tài chính theo Quý
+      const s3QuarterData = quarterlyStats.quarters.map((q) => ({
         'Kỳ Báo Cáo': q.quarter,
-        'Doanh Thu (Tổng thu)': q.revenue,
-        'Giá Vốn Ước Tính (Tổng chi)': q.cost,
-        'Lợi Nhuận Gộp': q.profit,
-        'Biên Lợi Nhuận': q.margin,
+        'Số Đơn Hoàn Tất': q.orderCount,
+        'Tổng Tiền (VNĐ)': q.revenue,
+        'Giá Vốn (VNĐ)': q.cost,
+        'Tổng Dư / Lợi Nhuận (VNĐ)': q.profit,
+        'Tỷ Suất LN': q.margin,
       }));
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(s2Data), 'TaiChinh_TheoQuy');
+      XLSX.utils.book_append_sheet(
+        wb,
+        XLSX.utils.json_to_sheet(s3QuarterData),
+        `TaiChinh_Quy_${selectedYear}`
+      );
 
-      // Sheet 3: Doanh thu theo món ăn
-      const s3Data = productQuarterStats.map((p) => ({
+      // Sheet 4: Tổng hợp theo Năm (3 năm gần nhất)
+      const s4YearData = yearlyStats.map((y) => ({
+        'Năm': y.year,
+        'Số Đơn Hoàn Tất': y.orderCount,
+        'Tổng Tiền (VNĐ)': y.revenue,
+        'Giá Vốn (VNĐ)': y.cost,
+        'Tổng Dư / Lợi Nhuận (VNĐ)': y.profit,
+        'Tỷ Suất LN': y.margin,
+      }));
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(s4YearData), 'TongHop_TheoNam');
+
+      // Sheet 5: Top 10 sản phẩm bán theo 4 Quý
+      const s5ProdData = productQuarterStats.slice(0, 10).map((p, idx) => ({
+        Hạng: idx + 1,
         'Mã Món': p.id,
         'Tên Món Ăn': p.name,
         'Đơn Giá': p.price,
@@ -365,13 +751,50 @@ export default function AdminReports() {
         'Doanh Thu Q4': p.q4Rev,
         'Tổng Doanh Thu': p.totalRev,
       }));
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(s3Data), 'MonAn_TheoQuy');
+      XLSX.utils.book_append_sheet(
+        wb,
+        XLSX.utils.json_to_sheet(s5ProdData),
+        `Top10_SanPham_${inputYear}`
+      );
 
       XLSX.writeFile(wb, `BaoCao_KinhDoanh_AnVatPro_${startDate}_${endDate}.xlsx`);
-      showToast('Đã xuất file Excel báo cáo thành công!', 'success');
+      showToast('Đã xuất File Excel thống kê 5 sheet thành công!', 'success');
     } catch (err) {
       showToast('Lỗi xuất Excel: ' + err.message, 'error');
     }
+  };
+
+  const handleDownloadExcelTemplate = () => {
+    const templateRows = [
+      {
+        'Tên Món': 'Bánh Tráng Trộn Phô Mai Đặc Biệt',
+        'Danh Mục': 'banh-trang',
+        'Giá Bán': 35000,
+        'Giá Vốn': 18000,
+        'Giá Gốc': 42000,
+        'Tồn Kho': 40,
+        'Giảm Giá (%)': 17,
+        'Độ Cay': 'Cay vừa',
+        'Mô Tả': 'Bánh tráng trộn phô mai béo ngậy kèm xoài sợi, khô bò và trứng cút.',
+        'Hình Ảnh': '/images/banh-trang-bo.jpg',
+      },
+      {
+        'Tên Món': 'Trà Đào Cam Sả Mát Lạnh',
+        'Danh Mục': 'tra-sua-nuoc',
+        'Giá Bán': 30000,
+        'Giá Vốn': 12000,
+        'Giá Gốc': 35000,
+        'Tồn Kho': 60,
+        'Giảm Giá (%)': 14,
+        'Độ Cay': 'Không cay',
+        'Mô Tả': 'Trà đào thanh mát kèm cam vàng và sả thơm dịu.',
+        'Hình Ảnh': '/images/tra-dao-cam-sa.jpg',
+      },
+    ];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(templateRows), 'Mau_SanPham');
+    XLSX.writeFile(wb, 'Mau_Nhap_Mon_An_AnVatPro.xlsx');
+    showToast('Đã tải File Excel mẫu thành công!', 'info');
   };
 
   const handleImportExcel = (e) => {
@@ -379,7 +802,7 @@ export default function AdminReports() {
     if (!file) return;
 
     const reader = new FileReader();
-    reader.onload = (evt) => {
+    reader.onload = async (evt) => {
       try {
         const bstr = evt.target.result;
         const wb = XLSX.read(bstr, { type: 'binary' });
@@ -391,35 +814,93 @@ export default function AdminReports() {
           return;
         }
 
-        let count = 0;
-        data.forEach((row) => {
-          const name = row['Tên Món'] || row['name'] || row['Tên Món Ăn'];
-          if (name) {
-            addProduct({
-              name,
-              price: Number(row['Giá'] || row['price'] || row['Đơn Giá'] || 30000),
-              categoryId: row['Danh Mục'] || row['categoryId'] || 'banh-trang',
-              stock: Number(row['Tồn Kho'] || row['stock'] || 50),
-              description: row['Mô Tả'] || 'Món ăn nhập từ file Excel',
-              spiceLevels: ['Không cay', 'Cay nhẹ', 'Cay vừa'],
-              imageUrl: 'https://images.unsplash.com/photo-1541696432-82c6da8ce7bf?auto=format&fit=crop&w=600&q=80',
-            });
-            count++;
-          }
-        });
+        const preparedItems = data
+          .map((row) => {
+            const name = row['Tên Món'] || row['name'] || row['Tên Món Ăn'];
+            const price = Number(row['Giá Bán'] || row['Giá'] || row['price'] || row['Đơn Giá'] || 0);
+            if (!name || Number.isNaN(price) || price <= 0) return null;
 
-        showToast(`Đã nhập thành công ${count} món ăn vào hệ thống!`, 'success');
+            const costPrice =
+              Number(row['Giá Vốn'] || row['costPrice'] || row['CostPrice']) ||
+              Math.round(price * 0.55);
+            const originalPrice =
+              Number(row['Giá Gốc'] || row['originalPrice']) || price;
+            const defaultSpice = row['Độ Cay'] || row['defaultSpice'] || 'Cay vừa';
+
+            return {
+              id: row['Mã Món'] || row['id'] || undefined,
+              name: String(name).trim(),
+              categoryId: String(row['Danh Mục'] || row['categoryId'] || 'banh-trang').trim(),
+              price,
+              costPrice,
+              originalPrice,
+              stock: Number(row['Tồn Kho'] || row['stock'] || 50),
+              discountPercent:
+                Number(row['Giảm Giá (%)'] || row['discountPercent'] || 0) ||
+                (originalPrice > price
+                  ? Math.round(((originalPrice - price) / originalPrice) * 100)
+                  : 0),
+              defaultSpice,
+              spiceLevels:
+                defaultSpice === 'Không cay'
+                  ? ['Không cay']
+                  : ['Không cay', 'Cay nhẹ', 'Cay vừa', 'Cay nhiều'],
+              description: row['Mô Tả'] || row['description'] || 'Món ăn nhập từ file Excel',
+              image: String(
+                row['Hình Ảnh'] ||
+                  row['image'] ||
+                  row['imageUrl'] ||
+                  '/images/banh-trang-tron-full.jpg'
+              ).trim(),
+            };
+          })
+          .filter(Boolean);
+
+        if (preparedItems.length === 0) {
+          showToast('Không có dòng hợp lệ (cần Tên Món và Giá Bán > 0)!', 'error');
+          return;
+        }
+
+        await importProductsFromExcel(preparedItems);
       } catch (err) {
-        showToast('Lỗi khi đọc file Excel: ' + err.message, 'error');
+        showToast('Lỗi khi đọc hoặc nạp file Excel vào MySQL: ' + err.message, 'error');
+      } finally {
+        e.target.value = null;
       }
     };
     reader.readAsBinaryString(file);
-    e.target.value = null;
   };
+
+  const profitMarginPct =
+    periodStats.totalRevenue > 0
+      ? ((periodStats.netProfit / periodStats.totalRevenue) * 100).toFixed(1)
+      : '0.0';
+  const costRatioPct =
+    periodStats.totalRevenue > 0
+      ? ((periodStats.totalCost / periodStats.totalRevenue) * 100).toFixed(1)
+      : '0.0';
 
   return (
     <div className="space-y-5">
-      {/* 1. 4 THẺ TỔNG THU CHI & LỢI NHUẬN (PHONG CÁCH ĐỒ ÁN SINH VIÊN - BORDER-L-4) */}
+      {/* Tiêu đề trang trọng chỉ hiển thị khi In / Xuất PDF */}
+      <div className="hidden print:block border-b-2 border-stone-800 pb-3 mb-4">
+        <div className="flex items-start justify-between">
+          <div>
+            <h1 className="text-lg font-black uppercase tracking-wide text-stone-900">
+              BÁO CÁO THỐNG KÊ HOẠT ĐỘNG KINH DOANH — ĂNVẶTPRO
+            </h1>
+            <p className="text-xs text-stone-600 mt-0.5">
+              Hệ thống 3 lớp MySQL Express • Kỳ lọc: {startDate} đến {endDate} • Năm tài chính: {selectedYear}
+            </p>
+          </div>
+          <div className="text-right text-[11px] text-stone-600">
+            <div>Ngày xuất báo cáo: {new Date().toLocaleDateString('vi-VN')}</div>
+            <div>Chuyên đề: {activeReportTab.toUpperCase()}</div>
+          </div>
+        </div>
+      </div>
+
+      {/* 1. 4 THẺ TỔNG THU CHI & LỢI NHUẬN */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Thẻ 1: Tổng Thu (Doanh Thu) */}
         <div className="bg-white p-4 sm:p-5 rounded-xl border-l-4 border-l-emerald-600 border border-slate-200 shadow-sm space-y-2">
@@ -452,14 +933,14 @@ export default function AdminReports() {
           <div className="text-2xl font-bold text-slate-900">
             {periodStats.totalCost.toLocaleString('vi-VN')}đ
           </div>
-          <p className="text-xs text-slate-500">Nguyên vật liệu & bao bì (~55%)</p>
+          <p className="text-xs text-slate-500">Nguyên vật liệu theo món ({costRatioPct}% doanh thu)</p>
         </div>
 
         {/* Thẻ 3: Lợi Nhuận Gộp */}
         <div className="bg-white p-4 sm:p-5 rounded-xl border-l-4 border-l-orange-500 border border-slate-200 shadow-sm space-y-2">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold uppercase tracking-wider text-slate-600">
-              Lợi Nhuận Gộp
+              Tổng Dư / Lợi Nhuận
             </span>
             <span className="w-8 h-8 rounded-lg bg-orange-100 text-orange-700 flex items-center justify-center">
               <DollarSign className="w-4 h-4" />
@@ -468,7 +949,7 @@ export default function AdminReports() {
           <div className="text-2xl font-bold text-slate-900">
             {periodStats.netProfit.toLocaleString('vi-VN')}đ
           </div>
-          <p className="text-xs text-emerald-700 font-semibold">Tỷ suất lợi nhuận: ~45.0%</p>
+          <p className="text-xs text-emerald-700 font-semibold">Biên lợi nhuận thực tế: {profitMarginPct}%</p>
         </div>
 
         {/* Thẻ 4: Số Lượng Hóa Đơn */}
@@ -489,7 +970,7 @@ export default function AdminReports() {
       </div>
 
       {/* 2. THANH ĐIỀU HƯỚNG TAB & BỘ CÔNG CỤ NHẬP / XUẤT / IN BÁO CÁO */}
-      <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-2xs flex flex-wrap items-center justify-between gap-3">
+      <div className="no-print bg-white p-3 rounded-xl border border-slate-200 shadow-2xs flex flex-wrap items-center justify-between gap-3">
         {/* Nhóm Tabs chuyên đề */}
         <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
           <button
@@ -541,8 +1022,18 @@ export default function AdminReports() {
           </button>
         </div>
 
-        {/* Nhóm Nút: Nhập File Excel, Xuất Báo Cáo Excel, In Báo Cáo / Xuất PDF */}
+        {/* Nhóm Nút: Tải File Mẫu, Nhập File Excel, Xuất Báo Cáo Excel, In Báo Cáo / Xuất PDF */}
         <div className="flex items-center gap-2 flex-wrap">
+          <button
+            type="button"
+            onClick={handleDownloadExcelTemplate}
+            className="px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-lg text-xs font-medium transition flex items-center gap-1.5 shadow-2xs"
+            title="Tải file Excel mẫu để điền dữ liệu món ăn"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>Tải File Mẫu</span>
+          </button>
+
           <input
             type="file"
             ref={fileInputRef}
@@ -553,10 +1044,10 @@ export default function AdminReports() {
           <button
             onClick={() => fileInputRef.current?.click()}
             className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 rounded-lg text-xs font-medium transition flex items-center gap-1.5 shadow-2xs"
-            title="Nhập dữ liệu món ăn từ Excel"
+            title="Nhập dữ liệu món ăn từ Excel nạp thẳng vào MySQL DB"
           >
             <Upload className="w-3.5 h-3.5 text-slate-600" />
-            <span>Nhập File Excel</span>
+            <span>Nhập Excel vào DB</span>
           </button>
 
           <button
@@ -586,7 +1077,7 @@ export default function AdminReports() {
         <div className="space-y-5">
 
           {/* Thanh lọc mốc thời gian */}
-          <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs flex flex-wrap items-center justify-between gap-4">
+          <div className="no-print bg-white p-4 rounded-xl border border-slate-200 shadow-2xs flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-4 flex-wrap">
               <div className="flex items-center gap-2">
                 <label className="text-xs font-bold text-stone-600">Từ ngày:</label>
@@ -647,61 +1138,72 @@ export default function AdminReports() {
             totalRevenue={periodStats.totalRevenue}
             totalCost={periodStats.totalCost}
             netProfit={periodStats.netProfit}
+            productCostMap={productCostMap}
           />
         </div>
       )}
 
       {/* ================================================================= */}
-      {/* 2. BÁO CÁO TÀI CHÍNH THEO QUÝ & NĂM */}
+      {/* 2. BÁO CÁO TÀI CHÍNH (QUÝ / THÁNG 3 NĂM GẦN NHẤT / NĂM) */}
       {/* ================================================================= */}
       {activeReportTab === 'quarterly' && (
         <div className="space-y-6">
-          <div className="bg-white p-5 rounded-3xl border border-stone-200 shadow-xs flex items-center justify-between">
+          <div className="bg-white p-5 rounded-3xl border border-stone-200 shadow-xs flex flex-wrap items-center justify-between gap-3">
             <div>
               <h3 className="text-sm font-black text-stone-900">
-                Kết Quả Hoạt Động Kinh Doanh Năm {selectedYear}
+                Tổng Hợp Doanh Thu & Tổng Dư Năm {selectedYear} (Và 3 Năm Gần Nhất {recent3Years.join(' - ')})
               </h3>
               <p className="text-xs text-stone-500 mt-0.5">
-                Tổng hợp doanh thu, giá vốn hàng bán và lợi nhuận gộp theo từng Quý.
+                Số liệu thật từ bảng <strong>orders</strong> &amp; <strong>order_items</strong> (đơn đã hoàn tất).
               </p>
             </div>
             <select
               value={selectedYear}
               onChange={(e) => setSelectedYear(e.target.value)}
-              className="p-2 border border-stone-200 rounded-xl text-xs font-bold outline-none"
+              className="no-print p-2 border border-stone-200 rounded-xl text-xs font-bold outline-none"
             >
-              <option value="2026">Năm Tài Chính 2026</option>
-              <option value="2025">Năm Tài Chính 2025</option>
+              {recent3Years
+                .slice()
+                .reverse()
+                .map((y) => (
+                  <option key={y} value={String(y)}>
+                    Năm Tài Chính {y}
+                  </option>
+                ))}
             </select>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="bg-emerald-50 border border-emerald-200 p-5 rounded-3xl space-y-1">
-              <span className="text-xs font-bold text-emerald-700">TỔNG DOANH THU CẢ NĂM</span>
+              <span className="text-xs font-bold text-emerald-700">TỔNG TIỀN NĂM {selectedYear}</span>
               <div className="text-2xl font-black text-emerald-800">
                 {quarterlyStats.totalRevenue.toLocaleString('vi-VN')}đ
               </div>
-              <p className="text-[11px] text-emerald-600">Tổng doanh thu bán hàng 4 Quý</p>
+              <p className="text-[11px] text-emerald-600">
+                Từ {quarterlyStats.totalOrders} đơn hoàn tất qua 4 Quý
+              </p>
             </div>
 
             <div className="bg-amber-50 border border-amber-200 p-5 rounded-3xl space-y-1">
-              <span className="text-xs font-bold text-amber-700">TỔNG GIÁ VỐN & CHI PHÍ</span>
+              <span className="text-xs font-bold text-amber-700">TỔNG GIÁ VỐN NĂM {selectedYear}</span>
               <div className="text-2xl font-black text-amber-800">
                 {quarterlyStats.totalCost.toLocaleString('vi-VN')}đ
               </div>
-              <p className="text-[11px] text-amber-600">Chi phí nhập nguyên liệu & bao bì</p>
+              <p className="text-[11px] text-amber-600">Tổng giá vốn nhập nguyên liệu từng món</p>
             </div>
 
             <div className="bg-orange-50 border border-orange-200 p-5 rounded-3xl space-y-1">
-              <span className="text-xs font-bold text-orange-700">LỢI NHUẬN GỘP CẢ NĂM</span>
+              <span className="text-xs font-bold text-orange-700">TỔNG DƯ (LỢI NHUẬN) NĂM {selectedYear}</span>
               <div className="text-2xl font-black text-orange-800">
                 {quarterlyStats.totalProfit.toLocaleString('vi-VN')}đ
               </div>
-              <p className="text-[11px] text-orange-600 font-bold">Biên lợi nhuận: 45.0%</p>
+              <p className="text-[11px] text-orange-600 font-bold">
+                Biên lợi nhuận thực: {quarterlyStats.overallMargin}
+              </p>
             </div>
           </div>
 
-          {/* BIỂU ĐỒ BÁO CÁO TÀI CHÍNH 4 QUÝ & NĂM (THEO YÊU CẦU HÌNH 2) */}
+          {/* BIỂU ĐỒ BÁO CÁO TÀI CHÍNH 4 QUÝ */}
           <QuarterlyFinancialChart
             quarters={quarterlyStats.quarters}
             totalRevenue={quarterlyStats.totalRevenue}
@@ -710,37 +1212,145 @@ export default function AdminReports() {
             year={selectedYear}
           />
 
+          {/* BẢNG 1: THỐNG KÊ THEO QUÝ */}
           <div className="bg-white rounded-3xl border border-stone-200 shadow-xs overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-stone-100 flex items-center justify-between bg-stone-50/70">
+              <h4 className="text-xs font-black text-stone-900 uppercase tracking-wide">
+                Bảng 1: Tổng Tiền &amp; Tổng Dư Theo Các Quý (Năm {selectedYear})
+              </h4>
+              <span className="text-[11px] font-bold text-stone-500">4 Quý</span>
+            </div>
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="bg-stone-50 border-b border-stone-100 text-[11px] font-bold text-stone-500">
-                  <th className="py-3.5 px-4">Kỳ Báo Cáo</th>
-                  <th className="py-3.5 px-4 text-right">Doanh Thu (VNĐ)</th>
-                  <th className="py-3.5 px-4 text-right">Giá Vốn (VNĐ)</th>
-                  <th className="py-3.5 px-4 text-right">Lợi Nhuận Gộp (VNĐ)</th>
-                  <th className="py-3.5 px-4 text-center">Tỷ Suất LN</th>
-                  <th className="py-3.5 px-4 text-center">Tình Trạng</th>
+                  <th className="py-3 px-4">Kỳ Báo Cáo</th>
+                  <th className="py-3 px-4 text-center">Số Đơn</th>
+                  <th className="py-3 px-4 text-right">Tổng Tiền (VNĐ)</th>
+                  <th className="py-3 px-4 text-right">Giá Vốn (VNĐ)</th>
+                  <th className="py-3 px-4 text-right">Tổng Dư / LN (VNĐ)</th>
+                  <th className="py-3 px-4 text-center">Tỷ Suất LN</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-stone-100 text-stone-700">
                 {quarterlyStats.quarters.map((q, idx) => (
                   <tr key={idx} className="hover:bg-stone-50/60 transition">
-                    <td className="py-3.5 px-4 font-bold text-stone-900">{q.quarter}</td>
-                    <td className="py-3.5 px-4 text-right font-black text-emerald-700">
+                    <td className="py-3 px-4 font-bold text-stone-900">{q.quarter}</td>
+                    <td className="py-3 px-4 text-center font-semibold">{q.orderCount}</td>
+                    <td className="py-3 px-4 text-right font-black text-emerald-700">
                       {q.revenue.toLocaleString('vi-VN')}đ
                     </td>
-                    <td className="py-3.5 px-4 text-right font-medium text-amber-700">
+                    <td className="py-3 px-4 text-right font-medium text-amber-700">
                       {q.cost.toLocaleString('vi-VN')}đ
                     </td>
-                    <td className="py-3.5 px-4 text-right font-black text-orange-600">
+                    <td className="py-3 px-4 text-right font-black text-orange-600">
                       {q.profit.toLocaleString('vi-VN')}đ
                     </td>
-                    <td className="py-3.5 px-4 text-center font-bold text-stone-600">{q.margin}</td>
-                    <td className="py-3.5 px-4 text-center">
-                      <span className="inline-flex items-center gap-1 text-[11px] text-emerald-600 font-bold bg-emerald-50 px-2 py-0.5 rounded-full">
-                        <TrendingUp className="w-3 h-3" /> Đạt kế hoạch
-                      </span>
+                    <td className="py-3 px-4 text-center font-bold text-stone-600">{q.margin}</td>
+                  </tr>
+                ))}
+                <tr className="bg-orange-50/70 font-black text-stone-900">
+                  <td className="py-3 px-4">TỔNG CỘNG NĂM {selectedYear}</td>
+                  <td className="py-3 px-4 text-center">{quarterlyStats.totalOrders}</td>
+                  <td className="py-3 px-4 text-right text-emerald-800">
+                    {quarterlyStats.totalRevenue.toLocaleString('vi-VN')}đ
+                  </td>
+                  <td className="py-3 px-4 text-right text-amber-800">
+                    {quarterlyStats.totalCost.toLocaleString('vi-VN')}đ
+                  </td>
+                  <td className="py-3 px-4 text-right text-orange-700">
+                    {quarterlyStats.totalProfit.toLocaleString('vi-VN')}đ
+                  </td>
+                  <td className="py-3 px-4 text-center">{quarterlyStats.overallMargin}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          {/* BIỂU ĐỒ & BẢNG 2: THỐNG KÊ THEO THÁNG CỦA 3 NĂM GẦN NHẤT */}
+          <Monthly3YearsChart monthlyRows={monthly3YearsStats} years={recent3Years} />
+
+          <div className="bg-white rounded-3xl border border-stone-200 shadow-xs overflow-x-auto">
+            <div className="px-5 py-3.5 border-b border-stone-100 flex items-center justify-between bg-stone-50/70">
+              <h4 className="text-xs font-black text-stone-900 uppercase tracking-wide">
+                Bảng 2: Tổng Tiền &amp; Tổng Dư Theo Tháng Của 3 Năm Gần Nhất ({recent3Years.join(', ')})
+              </h4>
+              <span className="text-[11px] font-bold text-stone-500">12 Tháng × 3 Năm</span>
+            </div>
+            <table className="w-full text-left text-xs min-w-[780px]">
+              <thead>
+                <tr className="bg-stone-50 border-b border-stone-100 text-[11px] font-bold text-stone-500">
+                  <th className="py-3 px-4">Tháng</th>
+                  {recent3Years.map((y) => (
+                    <th key={`h-${y}`} className="py-3 px-3 text-right">
+                      Thu / Dư {y}
+                    </th>
+                  ))}
+                  <th className="py-3 px-4 text-right">Tổng Thu 3 Năm</th>
+                  <th className="py-3 px-4 text-right">Tổng Dư 3 Năm</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-stone-100 text-stone-700">
+                {monthly3YearsStats.map((row) => (
+                  <tr key={row.month} className="hover:bg-stone-50/60 transition">
+                    <td className="py-2.5 px-4 font-bold text-stone-900">Tháng {row.month}</td>
+                    {recent3Years.map((y) => {
+                      const cell = row.byYear[y];
+                      return (
+                        <td key={`${row.month}-${y}`} className="py-2.5 px-3 text-right">
+                          <div className="font-bold text-emerald-700">
+                            {cell.revenue.toLocaleString('vi-VN')}đ
+                          </div>
+                          <div className="text-[10px] font-semibold text-orange-600">
+                            Dư: {cell.profit.toLocaleString('vi-VN')}đ ({cell.orderCount}đ)
+                          </div>
+                        </td>
+                      );
+                    })}
+                    <td className="py-2.5 px-4 text-right font-black text-stone-900">
+                      {row.totalRevenue.toLocaleString('vi-VN')}đ
                     </td>
+                    <td className="py-2.5 px-4 text-right font-black text-orange-600">
+                      {row.totalProfit.toLocaleString('vi-VN')}đ
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {/* BẢNG 3: TỔNG HỢP THEO NĂM */}
+          <div className="bg-white rounded-3xl border border-stone-200 shadow-xs overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-stone-100 flex items-center justify-between bg-stone-50/70">
+              <h4 className="text-xs font-black text-stone-900 uppercase tracking-wide">
+                Bảng 3: Tổng Hợp Tổng Tiền &amp; Tổng Dư Theo Từng Năm ({recent3Years.join(' - ')})
+              </h4>
+            </div>
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="bg-stone-50 border-b border-stone-100 text-[11px] font-bold text-stone-500">
+                  <th className="py-3 px-4">Năm Tài Chính</th>
+                  <th className="py-3 px-4 text-center">Số Đơn Hoàn Tất</th>
+                  <th className="py-3 px-4 text-right">Tổng Tiền (VNĐ)</th>
+                  <th className="py-3 px-4 text-right">Giá Vốn (VNĐ)</th>
+                  <th className="py-3 px-4 text-right">Tổng Dư / LN (VNĐ)</th>
+                  <th className="py-3 px-4 text-center">Biên LN</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-stone-100 text-stone-700">
+                {yearlyStats.map((yr) => (
+                  <tr key={yr.year} className="hover:bg-stone-50/60 transition">
+                    <td className="py-3 px-4 font-black text-stone-900">Năm {yr.year}</td>
+                    <td className="py-3 px-4 text-center font-bold">{yr.orderCount} đơn</td>
+                    <td className="py-3 px-4 text-right font-black text-emerald-700">
+                      {yr.revenue.toLocaleString('vi-VN')}đ
+                    </td>
+                    <td className="py-3 px-4 text-right font-medium text-amber-700">
+                      {yr.cost.toLocaleString('vi-VN')}đ
+                    </td>
+                    <td className="py-3 px-4 text-right font-black text-orange-600">
+                      {yr.profit.toLocaleString('vi-VN')}đ
+                    </td>
+                    <td className="py-3 px-4 text-center font-bold">{yr.margin}</td>
                   </tr>
                 ))}
               </tbody>
@@ -750,452 +1360,498 @@ export default function AdminReports() {
       )}
 
       {/* ================================================================= */}
-      {/* 3. THỐNG KÊ THEO SẢN PHẨM (YÊU CẦU 4) */}
+      {/* 3. THỐNG KÊ TOP 10 SẢN PHẨM THEO THÁNG / QUÝ / NĂM (2 CARD SONG SONG) */}
       {/* ================================================================= */}
       {activeReportTab === 'products' && (
-        <div className="space-y-6">
-          {/* BANNER: HIỂN THỊ NĂM HIỆN HÀNH & QUÝ HIỆN HÀNH */}
-          <div className="bg-gradient-to-r from-orange-600 via-amber-600 to-orange-700 text-white p-5 rounded-3xl shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="p-1.5 bg-white/20 backdrop-blur-xs rounded-xl">
-                  <Award className="w-5 h-5 text-amber-200" />
-                </span>
-                <h3 className="text-base font-black tracking-wide">
-                  BÁO CÁO THỐNG KÊ DOANH THU THEO SẢN PHẨM
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
+          {/* CARD TRÁI: BẢNG THỐNG KÊ SẢN PHẨM THEO QUÝ / THÁNG / NĂM */}
+          <div className="xl:col-span-7 min-w-0 bg-white p-4 sm:p-5 rounded-2xl border border-stone-200/90 shadow-xs flex flex-col justify-between gap-4 overflow-hidden">
+            <div className="space-y-3.5">
+              {/* Tiêu đề Card Trái */}
+              <div>
+                <h3 className="text-base sm:text-lg font-extrabold text-stone-900 leading-snug">
+                  Thống Kê Sản Phẩm Theo{' '}
+                  {productPeriodMode === 'month'
+                    ? 'Tháng'
+                    : productPeriodMode === 'year'
+                    ? 'Năm'
+                    : 'Quý'}
                 </h3>
+                <p className="text-xs text-stone-500 mt-0.5">
+                  {showAllProducts
+                    ? `Tất cả ${productSalesStats.displayed.length} món ăn`
+                    : 'Top 10'}{' '}
+                  theo tổng tiền bán •{' '}
+                  {productPeriodMode === 'year'
+                    ? 'tất cả các năm'
+                    : `năm ${productSalesStats.targetYearNum}`}{' '}
+                  • Chỉ tính đơn đã giao
+                </p>
               </div>
-              <p className="text-xs text-orange-100 mt-1">
-                Phân tích bảng số liệu tổng tiền bán Top 10 món ăn và biểu đồ cột đối chiếu tương ứng.
-              </p>
-            </div>
 
-            {/* Badge Năm Hiện Hành & Quý Hiện Hành */}
-            <div className="flex items-center gap-3 bg-black/20 backdrop-blur-xs px-4 py-2 rounded-2xl border border-white/20">
-              <div className="text-right">
-                <span className="text-[10px] text-orange-200 uppercase font-extrabold tracking-wider block">
-                  KỲ BÁO CÁO
-                </span>
-                <span className="text-xs font-black text-white">
-                  Năm {currentYear} • Quý {currentQuarter} (Q{currentQuarter})
-                </span>
-              </div>
-              <div className="w-8 h-8 rounded-xl bg-amber-400 text-stone-900 flex items-center justify-center font-black text-xs shadow-xs">
-                Q{currentQuarter}
-              </div>
-            </div>
-          </div>
-
-          {/* BỘ LỌC THỜI GIAN */}
-          <div className="bg-white p-5 rounded-3xl border border-stone-200 shadow-xs space-y-4">
-            <div className="flex items-center justify-between border-b border-stone-100 pb-2.5">
-              <div className="flex items-center gap-2">
-                <Filter className="w-4 h-4 text-orange-600" />
-                <h4 className="text-xs font-black text-stone-800 uppercase tracking-wide">
-                  BỘ LỌC THỜI GIAN
-                </h4>
-              </div>
-              <span className="text-[11px] text-stone-400 italic">
-                Đang xem: <strong>{productSalesStats.filterLabel}</strong>
-              </span>
-            </div>
-
-            {/* 4 Nút Radio Button Lọc */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-              {/* Radio 1: Xem theo Quý */}
-              <label
-                className={`p-3 rounded-2xl border cursor-pointer transition flex items-start gap-2.5 ${
-                  productFilterMode === 'quarter'
-                    ? 'bg-orange-50/80 border-orange-400 ring-2 ring-orange-200 shadow-2xs'
-                    : 'bg-stone-50 border-stone-200 hover:bg-stone-100'
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="productFilterMode"
-                  checked={productFilterMode === 'quarter'}
-                  onChange={() => setProductFilterMode('quarter')}
-                  className="mt-0.5 text-orange-600 focus:ring-0"
-                />
-                <div>
-                  <span className="font-extrabold text-stone-900 block">Theo Quý</span>
-                  <span className="text-[10px] text-stone-500">Quý 1, Quý 2, Quý 3, Quý 4</span>
+              {/* Hàng 1: Segmented Tabs (Tháng / Quý / Năm) + Năm Dropdown */}
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="inline-flex items-center bg-stone-100 p-1 rounded-xl border border-stone-200/70 text-xs font-semibold">
+                  {[
+                    { id: 'month', label: 'Tháng' },
+                    { id: 'quarter', label: 'Quý' },
+                    { id: 'year', label: 'Năm' },
+                  ].map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => {
+                        setProductPeriodMode(tab.id);
+                        setSelectedProductFilter('all');
+                      }}
+                      className={`px-3.5 py-1.5 rounded-lg transition cursor-pointer ${
+                        productPeriodMode === tab.id
+                          ? 'bg-white text-stone-900 font-bold shadow-2xs'
+                          : 'text-stone-500 hover:text-stone-800'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
                 </div>
-              </label>
 
-              {/* Radio 2: Xem theo khoảng thời gian (3/6/8 tháng) */}
-              <label
-                className={`p-3 rounded-2xl border cursor-pointer transition flex items-start gap-2.5 ${
-                  productFilterMode === 'time_span'
-                    ? 'bg-orange-50/80 border-orange-400 ring-2 ring-orange-200 shadow-2xs'
-                    : 'bg-stone-50 border-stone-200 hover:bg-stone-100'
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="productFilterMode"
-                  checked={productFilterMode === 'time_span'}
-                  onChange={() => setProductFilterMode('time_span')}
-                  className="mt-0.5 text-orange-600 focus:ring-0"
-                />
-                <div>
-                  <span className="font-extrabold text-stone-900 block">Khoảng Thời Gian</span>
-                  <span className="text-[10px] text-stone-500">Xem 3 / 6 / 8 tháng gần nhất</span>
-                </div>
-              </label>
-
-              {/* Radio 3: Nhập năm để xem */}
-              <label
-                className={`p-3 rounded-2xl border cursor-pointer transition flex items-start gap-2.5 ${
-                  productFilterMode === 'custom_year'
-                    ? 'bg-orange-50/80 border-orange-400 ring-2 ring-orange-200 shadow-2xs'
-                    : 'bg-stone-50 border-stone-200 hover:bg-stone-100'
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="productFilterMode"
-                  checked={productFilterMode === 'custom_year'}
-                  onChange={() => setProductFilterMode('custom_year')}
-                  className="mt-0.5 text-orange-600 focus:ring-0"
-                />
-                <div>
-                  <span className="font-extrabold text-stone-900 block">Theo Năm</span>
-                  <span className="text-[10px] text-stone-500">Toàn bộ năm tài chính</span>
-                </div>
-              </label>
-
-              {/* Radio 4: Bộ lọc From Date to Date */}
-              <label
-                className={`p-3 rounded-2xl border cursor-pointer transition flex items-start gap-2.5 ${
-                  productFilterMode === 'date_range'
-                    ? 'bg-orange-50/80 border-orange-400 ring-2 ring-orange-200 shadow-2xs'
-                    : 'bg-stone-50 border-stone-200 hover:bg-stone-100'
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="productFilterMode"
-                  checked={productFilterMode === 'date_range'}
-                  onChange={() => setProductFilterMode('date_range')}
-                  className="mt-0.5 text-orange-600 focus:ring-0"
-                />
-                <div>
-                  <span className="font-extrabold text-stone-900 block">Khoảng Ngày Tùy Chọn</span>
-                  <span className="text-[10px] text-stone-500">Tùy chọn từ ngày - đến ngày</span>
-                </div>
-              </label>
-            </div>
-
-            {/* Chi tiết điều khiển của bộ lọc đang chọn */}
-            <div className="p-3 bg-stone-50 rounded-2xl border border-stone-200 flex flex-wrap items-center justify-between gap-3 text-xs">
-              {/* Nếu chọn 1. Xem theo Quý */}
-              {productFilterMode === 'quarter' && (
-                <div className="flex flex-wrap items-center gap-3">
-                  <span className="font-bold text-stone-700">Chọn Quý muốn xem:</span>
-                  <div className="flex items-center gap-1.5">
-                    {[1, 2, 3, 4].map((q) => (
-                      <button
-                        key={q}
-                        onClick={() => setSelectedQuarter(q)}
-                        className={`px-3 py-1.5 rounded-xl font-bold transition flex items-center gap-1 ${
-                          selectedQuarter === q
-                            ? 'bg-orange-600 text-white shadow-2xs'
-                            : 'bg-white text-stone-600 hover:bg-stone-200 border border-stone-200'
-                        }`}
-                      >
-                        <span>Quý {q}</span>
-                        {q === currentQuarter && (
-                          <span className="text-[9px] px-1 bg-amber-400 text-stone-900 rounded font-black">
-                            Hiện hành
-                          </span>
-                        )}
-                      </button>
-                    ))}
-                  </div>
-
-                  <div className="flex items-center gap-1.5 ml-2">
-                    <span className="font-bold text-stone-600">Năm:</span>
-                    <input
-                      type="number"
-                      min="2020"
-                      max="2030"
+                {productPeriodMode !== 'year' && (
+                  <div className="flex items-center gap-2 text-xs">
+                    <span className="font-medium text-stone-500">Năm</span>
+                    <select
                       value={inputYear}
-                      onChange={(e) => setInputYear(e.target.value)}
-                      className="w-20 p-1.5 bg-white border border-stone-200 rounded-lg text-xs font-bold outline-none"
-                    />
+                      onChange={(e) => {
+                        setInputYear(e.target.value);
+                        setSelectedProductFilter('all');
+                      }}
+                      className="px-3 py-1.5 bg-white border border-stone-200 rounded-xl font-bold text-stone-800 outline-none focus:border-orange-500 cursor-pointer"
+                    >
+                      {availableProductYears.map((y) => (
+                        <option key={y} value={String(y)}>
+                          {y}
+                        </option>
+                      ))}
+                    </select>
                   </div>
-                </div>
-              )}
-
-              {/* Nếu chọn 2. Khoảng thời gian (3 / 6 / 8 tháng) */}
-              {productFilterMode === 'time_span' && (
-                <div className="flex flex-wrap items-center gap-3">
-                  <span className="font-bold text-stone-700">Chọn khoảng thời gian:</span>
-                  <div className="flex items-center gap-2">
-                    {[3, 6, 8].map((m) => (
-                      <button
-                        key={m}
-                        onClick={() => setTimeSpanMonths(m)}
-                        className={`px-3 py-1.5 rounded-xl font-bold transition ${
-                          timeSpanMonths === m
-                            ? 'bg-orange-600 text-white shadow-2xs'
-                            : 'bg-white text-stone-600 hover:bg-stone-200 border border-stone-200'
-                        }`}
-                      >
-                        {m} Tháng Gần Nhất
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Nếu chọn 3. Nhập năm để xem */}
-              {productFilterMode === 'custom_year' && (
-                <div className="flex items-center gap-2">
-                  <span className="font-bold text-stone-700">Nhập năm tài chính cần xem:</span>
-                  <input
-                    type="number"
-                    min="2020"
-                    max="2030"
-                    value={inputYear}
-                    onChange={(e) => setInputYear(e.target.value)}
-                    className="w-28 p-1.5 bg-white border border-stone-200 rounded-xl text-xs font-black outline-none focus:border-orange-500"
-                    placeholder="2026"
-                  />
-                  <span className="text-stone-400 text-[11px]">(Mặc định: {currentYear})</span>
-                </div>
-              )}
-
-              {/* Nếu chọn 4. Bộ lọc From Date to Date */}
-              {productFilterMode === 'date_range' && (
-                <div className="flex flex-wrap items-center gap-3">
-                  <div className="flex items-center gap-1.5">
-                    <span className="font-bold text-stone-700">Từ ngày (From Date):</span>
-                    <input
-                      type="date"
-                      value={prodStartDate}
-                      onChange={(e) => setProdStartDate(e.target.value)}
-                      className="p-1.5 bg-white border border-stone-200 rounded-xl text-xs font-semibold outline-none"
-                    />
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <span className="font-bold text-stone-700">Đến ngày (To Date):</span>
-                    <input
-                      type="date"
-                      value={prodEndDate}
-                      onChange={(e) => setProdEndDate(e.target.value)}
-                      className="p-1.5 bg-white border border-stone-200 rounded-xl text-xs font-semibold outline-none"
-                    />
-                  </div>
-                </div>
-              )}
-
-              {/* Tổng Doanh Thu Kỳ Lọc */}
-              <div className="text-right ml-auto">
-                <span className="text-[10px] text-stone-400 font-bold uppercase block">
-                  Tổng Tiền Toàn Bộ Món:
-                </span>
-                <span className="font-black text-orange-600 text-sm">
-                  {productSalesStats.totalAllSales.toLocaleString('vi-VN')}đ
-                </span>
+                )}
               </div>
-            </div>
-          </div>
 
-          {/* BỐ CỤC CHÍNH: 2/3 TRÁI (BẢNG SỐ LIỆU) & 1/3 PHẢI (BIỂU ĐỒ CỘT ĐỐI CHIẾU) */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-            {/* CỘT TRÁI (2/3 KHUNG HÌNH - lg:col-span-8): BẢNG SỐ LIỆU TỔNG TIỀN BÁN TOP 10 MẶT HÀNG */}
-            <div className="lg:col-span-8 bg-white p-5 rounded-3xl border border-stone-200 shadow-xs space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-stone-100 pb-3">
-                <div>
-                  <h4 className="text-sm font-black text-stone-900">
-                    Bảng Doanh Thu {showAllProducts ? 'Tất Cả' : 'Top 10'} Món Ăn
-                  </h4>
-                  <p className="text-[11px] text-stone-400 mt-0.5">
-                    Áp dụng theo kỳ: <strong>{productSalesStats.filterLabel}</strong>
-                  </p>
-                </div>
+              {/* Hàng 2: Toggle Top 10/Tất cả (trái) & Xuất Excel + Dropdown Sản Phẩm (phải) */}
+              <div className="flex flex-wrap items-center justify-between gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setShowAllProducts((prev) => !prev)}
+                  className={`px-3 py-1.5 rounded-xl font-semibold text-xs transition inline-flex items-center gap-1.5 border cursor-pointer ${
+                    showAllProducts
+                      ? 'bg-orange-50 border-orange-300 text-orange-700'
+                      : 'bg-stone-50 border-stone-200 text-stone-600 hover:bg-stone-100'
+                  }`}
+                >
+                  <Layers className="w-3.5 h-3.5" />
+                  <span>
+                    {showAllProducts
+                      ? 'Thu gọn Top 10'
+                      : `Xem tất cả (${productSalesStats.rankedItems.length})`}
+                  </span>
+                </button>
 
-                <div className="flex items-center gap-2">
-                  {/* Nút Xem tất cả số liệu món ăn */}
+                <div className="flex flex-wrap items-center gap-2 ml-auto">
                   <button
-                    onClick={() => setShowAllProducts((prev) => !prev)}
-                    className={`px-3 py-1.5 rounded-xl font-bold text-xs transition flex items-center gap-1.5 border ${
-                      showAllProducts
-                        ? 'bg-orange-100 border-orange-300 text-orange-800'
-                        : 'bg-stone-50 border-stone-200 text-stone-700 hover:bg-stone-100'
-                    }`}
-                  >
-                    <Layers className="w-3.5 h-3.5" />
-                    <span>{showAllProducts ? 'Thu Gọn Về Top 10' : 'Xem Tất Cả Số Liệu Món Ăn'}</span>
-                  </button>
-
-                  <button
+                    type="button"
                     onClick={handleExportProductStatsExcel}
-                    className="px-3 py-1.5 bg-stone-100 hover:bg-stone-200 text-stone-700 font-bold text-xs rounded-xl flex items-center gap-1.5 transition border border-stone-200"
-                    title="Xuất file Excel bảng số liệu"
+                    className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl inline-flex items-center gap-1.5 transition shadow-2xs cursor-pointer"
+                    title="Xuất bảng thống kê sản phẩm ra file Excel"
                   >
-                    <Download className="w-3.5 h-3.5" />
+                    <FileSpreadsheet className="w-3.5 h-3.5" />
                     <span>Xuất Excel</span>
                   </button>
+
+                  <select
+                    value={selectedProductFilter}
+                    onChange={(e) => setSelectedProductFilter(e.target.value)}
+                    className="px-3 py-2 bg-white border border-stone-200 rounded-xl text-xs font-semibold text-stone-700 outline-none focus:border-orange-500 min-w-[165px] max-w-[230px] cursor-pointer"
+                    title="Lọc xem riêng 1 sản phẩm trên biểu đồ"
+                  >
+                    <option value="all">Tất cả</option>
+                    {productSalesStats.top10.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.rank}. {item.name}
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </div>
 
-              {/* Bảng số liệu chia cột */}
-              <div className="overflow-x-auto max-h-[580px] overflow-y-auto rounded-2xl border border-stone-100">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-stone-50 sticky top-0 z-10 border-b border-stone-200 text-stone-500 uppercase font-bold text-[10px]">
+              {/* Bảng Dữ Liệu Chính */}
+              <div className="overflow-x-auto max-h-[500px] overflow-y-auto border-b border-stone-100 pb-1">
+                <table className="w-full text-left text-xs border-collapse">
+                  <thead className="sticky top-0 z-20 bg-stone-50/95 backdrop-blur-xs border-y border-stone-200/80 text-stone-500 uppercase font-bold text-[10px]">
                     <tr>
-                      <th className="py-3 px-3.5 text-center">Hạng Top</th>
-                      <th className="py-3 px-3.5">Món Ăn</th>
-                      <th className="py-3 px-3.5">Đơn Giá</th>
-                      <th className="py-3 px-3.5 text-center">Số Lượng (SL)</th>
-                      <th className="py-3 px-3.5 text-right font-black">Tổng Tiền Bán</th>
-                      <th className="py-3 px-3.5 text-right">Tỷ Trọng (%)</th>
+                      <th
+                        className={`py-2.5 px-2 sticky left-0 bg-stone-50/95 z-30 ${
+                          productPeriodMode === 'month'
+                            ? 'min-w-[175px]'
+                            : 'min-w-[135px] max-w-[165px]'
+                        }`}
+                      >
+                        SẢN PHẨM
+                      </th>
+                      {productSalesStats.periodBuckets.map((b) => (
+                        <th
+                          key={b.key}
+                          className={`py-2.5 text-right whitespace-nowrap font-bold ${
+                            productPeriodMode === 'month' ? 'px-2.5' : 'px-1.5'
+                          }`}
+                        >
+                          {b.label}
+                        </th>
+                      ))}
+                      <th className="py-2.5 px-2 text-right whitespace-nowrap font-extrabold text-stone-700">
+                        TỔNG CỘNG
+                      </th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-stone-100 font-medium text-stone-700">
-                    {productSalesStats.displayed.map((item, idx) => {
-                      const isHovered = hoveredProductIndex === idx;
-                      const isTop1 = item.rank === 1;
-                      const isTop2 = item.rank === 2;
-                      const isTop3 = item.rank === 3;
+
+                  <tbody className="divide-y divide-stone-100 text-stone-700">
+                    {productSalesStats.displayed.map((item) => {
+                      const topIdx = productSalesStats.top10.findIndex(
+                        (t) => t.id === item.id
+                      );
+                      const dotColor =
+                        topIdx >= 0
+                          ? TOP_PRODUCT_COLORS[topIdx % TOP_PRODUCT_COLORS.length]
+                          : '#a8a29e';
+                      const isSelectedRow = selectedProductFilter === item.id;
+                      const isHoveredRow = hoveredProductId === item.id;
 
                       return (
                         <tr
                           key={item.id}
-                          onMouseEnter={() => setHoveredProductIndex(idx)}
-                          onMouseLeave={() => setHoveredProductIndex(null)}
-                          className={`transition cursor-pointer ${
-                            isHovered
-                              ? 'bg-orange-50/90 font-bold text-orange-950'
-                              : 'hover:bg-stone-50/70'
+                          onMouseEnter={() => setHoveredProductId(item.id)}
+                          onMouseLeave={() => setHoveredProductId(null)}
+                          className={`transition ${
+                            isSelectedRow
+                              ? 'bg-sky-50/70'
+                              : isHoveredRow
+                              ? 'bg-stone-50'
+                              : 'hover:bg-stone-50/60'
                           }`}
                         >
-                          {/* 1. Hạng Top */}
-                          <td className="py-2.5 px-3.5 text-center">
-                            {isTop1 ? (
-                              <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-amber-100 text-amber-800 font-black text-xs border border-amber-300">
-                                🥇
+                          {/* Tên sản phẩm + Đã bán & Xem biểu đồ */}
+                          <td
+                            className={`py-2.5 px-2 sticky left-0 z-10 transition ${
+                              productPeriodMode === 'month' ? '' : 'max-w-[165px]'
+                            } ${
+                              isSelectedRow
+                                ? 'bg-sky-50/95'
+                                : isHoveredRow
+                                ? 'bg-stone-50'
+                                : 'bg-white'
+                            }`}
+                          >
+                            <div className="flex items-start gap-1.5">
+                              <span
+                                className="w-2 h-2 rounded-full shrink-0 mt-1"
+                                style={{ backgroundColor: dotColor }}
+                              ></span>
+                              <span className="font-bold text-stone-900 leading-snug text-[11px] line-clamp-2">
+                                {item.rank}. {item.name}
                               </span>
-                            ) : isTop2 ? (
-                              <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-slate-200 text-slate-800 font-black text-xs border border-slate-300">
-                                🥈
-                              </span>
-                            ) : isTop3 ? (
-                              <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-amber-100 text-amber-900 font-black text-xs border border-amber-400">
-                                🥉
-                              </span>
-                            ) : (
-                              <span className="text-stone-400 font-bold text-xs">
-                                #{item.rank}
-                              </span>
-                            )}
-                          </td>
-
-                          {/* 2. Món Ăn */}
-                          <td className="py-2.5 px-3.5">
-                            <div className="flex items-center gap-2.5">
-                              <img
-                                src={item.image}
-                                alt={item.name}
-                                className="w-9 h-9 rounded-xl object-cover border border-stone-200 shadow-2xs shrink-0"
-                                onError={(e) => {
-                                  e.target.src = 'https://placehold.co/80x80?text=Food';
-                                }}
-                              />
-                              <div>
-                                <span className="font-extrabold text-stone-900 block leading-tight">
-                                  {item.name}
-                                </span>
-                                <span className="text-[10px] text-stone-400 font-medium">
-                                  {item.categoryName} • Mã: {item.id}
-                                </span>
-                              </div>
+                            </div>
+                            <div className="text-[10px] text-stone-400 mt-0.5 pl-3.5 flex flex-wrap items-center gap-1">
+                              <span>SL: {item.periodQty}</span>
+                              {topIdx >= 0 && (
+                                <>
+                                  <span>•</span>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setSelectedProductFilter(
+                                        isSelectedRow ? 'all' : item.id
+                                      )
+                                    }
+                                    className={`font-semibold transition cursor-pointer ${
+                                      isSelectedRow
+                                        ? 'text-rose-600 hover:underline'
+                                        : 'text-stone-500 hover:text-orange-600 hover:underline'
+                                    }`}
+                                  >
+                                    {isSelectedRow ? 'Bỏ lọc' : 'Biểu đồ'}
+                                  </button>
+                                </>
+                              )}
                             </div>
                           </td>
 
-                          {/* 3. Đơn Giá */}
-                          <td className="py-2.5 px-3.5 text-stone-500 whitespace-nowrap">
-                            {item.price.toLocaleString('vi-VN')}đ
-                          </td>
+                          {/* Doanh thu theo từng Quý / Tháng / Năm */}
+                          {productSalesStats.periodBuckets.map((b) => {
+                            const rev = item.buckets[b.key]?.rev || 0;
+                            const qty = item.buckets[b.key]?.qty || 0;
+                            return (
+                              <td
+                                key={b.key}
+                                title={`${item.name} (${b.fullLabel}): ${qty} phần • ${rev.toLocaleString('vi-VN')}đ`}
+                                className={`py-2.5 text-right whitespace-nowrap tabular-nums text-[11px] ${
+                                  productPeriodMode === 'month' ? 'px-2.5' : 'px-1.5'
+                                } ${
+                                  rev > 0 ? 'text-stone-700 font-medium' : 'text-stone-300'
+                                }`}
+                              >
+                                {rev.toLocaleString('vi-VN')}đ
+                              </td>
+                            );
+                          })}
 
-                          {/* 4. Số Lượng (SL) */}
-                          <td className="py-2.5 px-3.5 text-center whitespace-nowrap">
-                            <span className="px-2 py-0.5 bg-stone-100 text-stone-800 rounded-md font-bold text-xs">
-                              {item.soldQty} phần
-                            </span>
-                          </td>
-
-                          {/* 5. Tổng Tiền Bán */}
-                          <td className="py-2.5 px-3.5 text-right whitespace-nowrap">
-                            <span className="font-black text-orange-600 text-sm">
-                              {item.totalSales.toLocaleString('vi-VN')}đ
-                            </span>
-                          </td>
-
-                          {/* 6. Tỷ Trọng (%) */}
-                          <td className="py-2.5 px-3.5 text-right whitespace-nowrap">
-                            <div className="flex items-center justify-end gap-1.5">
-                              <div className="w-12 h-1.5 bg-stone-100 rounded-full overflow-hidden">
-                                <div
-                                  className="h-full bg-orange-500 rounded-full"
-                                  style={{ width: `${Math.min(100, item.percent * 3)}%` }}
-                                ></div>
-                              </div>
-                              <span className="font-extrabold text-stone-700 text-xs">
-                                {item.percent}%
-                              </span>
-                            </div>
+                          {/* Tổng cộng */}
+                          <td className="py-2.5 px-2 text-right whitespace-nowrap font-extrabold text-stone-900 tabular-nums text-[11px]">
+                            {item.periodRev.toLocaleString('vi-VN')}đ
                           </td>
                         </tr>
                       );
                     })}
                   </tbody>
+
+                  <tfoot className="bg-stone-50/90 border-t border-stone-200 font-extrabold text-stone-900 text-[11px]">
+                    <tr>
+                      <td className="py-2.5 px-2 sticky left-0 bg-stone-50/95 z-10">
+                        Tổng ({showAllProducts ? productSalesStats.displayed.length : 'Top 10'})
+                      </td>
+                      {productSalesStats.periodBuckets.map((b) => {
+                        const bucketRev =
+                          productSalesStats.displayedTotals.buckets[b.key]?.rev || 0;
+                        return (
+                          <td
+                            key={b.key}
+                            className={`py-2.5 text-right whitespace-nowrap tabular-nums text-stone-800 ${
+                              productPeriodMode === 'month' ? 'px-2.5' : 'px-1.5'
+                            }`}
+                          >
+                            {bucketRev.toLocaleString('vi-VN')}đ
+                          </td>
+                        );
+                      })}
+                      <td className="py-2.5 px-2 text-right whitespace-nowrap text-orange-600 tabular-nums">
+                        {productSalesStats.displayedTotals.periodRev.toLocaleString('vi-VN')}đ
+                      </td>
+                    </tr>
+                  </tfoot>
                 </table>
               </div>
-
-              <div className="flex items-center justify-between text-xs text-stone-500 pt-1">
-                <span>
-                  Đang hiển thị <strong>{productSalesStats.displayed.length}</strong> món ăn
-                </span>
-                <span className="text-[11px] text-stone-400">
-                  Dữ liệu đồng bộ theo đơn hàng thực tế
-                </span>
-              </div>
             </div>
 
-            {/* CỘT PHẢI (1/3 KHUNG HÌNH - lg:col-span-4): BIỂU ĐỒ CỘT ĐỐI CHIẾU */}
-            <div className="lg:col-span-4">
-              <ProductTop10BarChart
-                top10Products={productSalesStats.top10}
-                maxSales={productSalesStats.maxTopSales}
-                hoveredIndex={hoveredProductIndex}
-                setHoveredIndex={setHoveredProductIndex}
-                filterLabel={productSalesStats.filterLabel}
-              />
+            {/* Chân Card Trái */}
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-stone-400">
+              <span>
+                Đang hiển thị <strong className="text-stone-600">{productSalesStats.displayed.length}</strong> /{' '}
+                {productSalesStats.rankedItems.length} sản phẩm
+              </span>
+              <span>
+                Tổng hợp từ <strong className="text-stone-600">{productSalesStats.matchedOrdersCount}</strong> đơn đã giao (completed)
+              </span>
             </div>
+          </div>
+
+          {/* CARD PHẢI: BIỂU ĐỒ 4 QUÝ x 10 CỘT SẢN PHẨM */}
+          <div className="xl:col-span-5 min-w-0">
+            <ProductTop10BarChart
+              top10Products={productSalesStats.top10}
+              periodBuckets={productSalesStats.periodBuckets}
+              periodMode={productPeriodMode}
+              selectedYear={String(productSalesStats.targetYearNum)}
+              selectedProductId={selectedProductFilter}
+              onSelectProduct={setSelectedProductFilter}
+              hoveredProductId={hoveredProductId}
+              setHoveredProductId={setHoveredProductId}
+              productLimit={10}
+            />
           </div>
         </div>
       )}
 
       {/* ================================================================= */}
-      {/* 4. TRA CỨU HÓA ĐƠN NÂNG CAO */}
+      {/* 4. TRA CỨU HÓA ĐƠN NÂNG CAO (BIỂU THỨC AND / OR / < / > / <= / >=) */}
       {/* ================================================================= */}
       {activeReportTab === 'search' && (
         <div className="space-y-6">
-          {/* Hộp bộ lọc tra cứu */}
-          <div className="bg-white p-5 rounded-3xl border border-stone-200 shadow-xs space-y-4">
-            <h3 className="text-sm font-black text-stone-900 flex items-center gap-2">
-              <Filter className="w-4 h-4 text-orange-600" />
-              <span>Bộ Lọc Tra Cứu Hóa Đơn & Đơn Hàng</span>
-            </h3>
+          {/* Hộp bộ lọc & Expression Query Builder */}
+          <div className="no-print bg-white p-5 rounded-3xl border border-stone-200 shadow-xs space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-black text-stone-900 flex items-center gap-2">
+                <Code2 className="w-4 h-4 text-orange-600" />
+                <span>Tra Cứu Hóa Đơn Nâng Cao (Toán Tử AND, OR, &lt;, &gt;, &lt;=, &gt;=)</span>
+              </h3>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  {
+                    label: 'tong_tien >= 150000 AND trang_thai = completed',
+                    expr: 'tong_tien >= 150000 AND trang_thai = completed',
+                  },
+                  {
+                    label: '(tong_tien > 120000 AND thanh_toan = vietqr) OR giam_gia >= 20000',
+                    expr: '(tong_tien > 120000 AND thanh_toan = vietqr) OR giam_gia >= 20000',
+                  },
+                  {
+                    label: 'tong_tien < 100000 OR trang_thai = pending',
+                    expr: 'tong_tien < 100000 OR trang_thai = pending',
+                  },
+                ].map((preset) => (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    onClick={() => {
+                      setAdvExpression(preset.expr);
+                      setBackendSearchOrders(null);
+                    }}
+                    className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition"
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Visual Multi-Condition Builder */}
+            <div className="space-y-2">
+              {advRules.map((rule, idx) => (
+                <div
+                  key={rule.id}
+                  className="flex flex-wrap items-center gap-2 bg-stone-50 p-2 rounded-2xl border border-stone-200"
+                >
+                  {idx === 0 ? (
+                    <span className="w-16 text-center text-[11px] font-black text-stone-500 uppercase">
+                      WHERE
+                    </span>
+                  ) : (
+                    <select
+                      value={rule.logic}
+                      onChange={(e) => handleUpdateOrderRule(rule.id, { logic: e.target.value })}
+                      className="w-16 px-2 py-1.5 bg-orange-100 text-orange-800 font-black text-xs rounded-xl border border-orange-200 outline-none"
+                    >
+                      <option value="AND">AND</option>
+                      <option value="OR">OR</option>
+                    </select>
+                  )}
+
+                  <select
+                    value={rule.field}
+                    onChange={(e) => handleUpdateOrderRule(rule.id, { field: e.target.value })}
+                    className="px-2.5 py-1.5 bg-white border border-stone-200 rounded-xl text-xs font-bold text-stone-800 outline-none"
+                  >
+                    {ORDER_SEARCH_FIELDS.map((f) => (
+                      <option key={f.key} value={f.key}>
+                        {f.label} ({f.key})
+                      </option>
+                    ))}
+                  </select>
+
+                  <select
+                    value={rule.operator}
+                    onChange={(e) => handleUpdateOrderRule(rule.id, { operator: e.target.value })}
+                    className="px-2.5 py-1.5 bg-white border border-stone-200 rounded-xl text-xs font-black text-orange-700 outline-none"
+                  >
+                    {rule.fieldType === 'number' ? (
+                      <>
+                        <option value="<">&lt;</option>
+                        <option value="<=">&lt;=</option>
+                        <option value=">">&gt;</option>
+                        <option value=">=">&gt;=</option>
+                        <option value="=">=</option>
+                        <option value="!=">!=</option>
+                      </>
+                    ) : (
+                      <>
+                        <option value="=">= (Bằng)</option>
+                        <option value="!=">!= (Khác)</option>
+                        <option value="LIKE">LIKE (Chứa)</option>
+                        <option value=">=">&gt;=</option>
+                        <option value="<=">&lt;=</option>
+                      </>
+                    )}
+                  </select>
+
+                  <input
+                    type="text"
+                    value={rule.value}
+                    onChange={(e) => handleUpdateOrderRule(rule.id, { value: e.target.value })}
+                    placeholder="Giá trị điều kiện..."
+                    className="flex-1 min-w-[140px] px-3 py-1.5 bg-white border border-stone-200 rounded-xl text-xs font-semibold outline-none focus:border-orange-500"
+                  />
+
+                  {advRules.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveOrderRule(rule.id)}
+                      className="p-1.5 text-stone-400 hover:text-red-600 rounded-lg hover:bg-red-50 transition"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+              ))}
+
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={handleAddOrderRule}
+                  className="px-3 py-1.5 bg-stone-100 hover:bg-stone-200 text-stone-700 rounded-xl text-xs font-bold flex items-center gap-1 transition"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Thêm điều kiện (AND / OR)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSyncOrderRules(advRules)}
+                  className="px-3 py-1.5 bg-orange-500 hover:bg-orange-600 text-white rounded-xl text-xs font-bold transition"
+                >
+                  Ghép thành biểu thức
+                </button>
+                <button
+                  type="button"
+                  onClick={handleRunBackendOrderQuery}
+                  disabled={isQueryingBackend || !parsedOrderExpression.expr}
+                  className="px-3 py-1.5 bg-slate-800 hover:bg-slate-900 disabled:opacity-50 text-white rounded-xl text-xs font-bold transition"
+                >
+                  {isQueryingBackend ? 'Đang truy vấn MySQL...' : 'Truy vấn SQL MySQL'}
+                </button>
+                {(advExpression || backendSearchOrders) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAdvExpression('');
+                      setBackendSearchOrders(null);
+                    }}
+                    className="px-3 py-1.5 text-red-600 hover:bg-red-50 rounded-xl text-xs font-bold transition"
+                  >
+                    Xóa biểu thức
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Ô nhập biểu thức trực tiếp */}
+            <div className="space-y-1">
+              <input
+                type="text"
+                value={advExpression}
+                onChange={(e) => {
+                  setAdvExpression(e.target.value);
+                  setBackendSearchOrders(null);
+                }}
+                placeholder='Biểu thức trực tiếp: vd (tong_tien >= 150000 AND trang_thai = completed) OR thanh_toan = vietqr'
+                className="w-full px-3.5 py-2.5 bg-stone-50 border border-stone-200 rounded-xl text-xs font-mono font-semibold text-stone-800 outline-none focus:bg-white focus:border-orange-500"
+              />
+              {parsedOrderExpression.error && (
+                <p className="text-[11px] font-bold text-red-600">
+                  Lỗi cú pháp: {parsedOrderExpression.error}
+                </p>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-2 border-t border-stone-100">
               <div>
                 <label className="text-[11px] font-bold text-stone-600 block mb-1">
-                  Từ khóa tìm kiếm:
+                  Từ khóa nhanh (Mã, Tên, SĐT):
                 </label>
                 <input
                   type="text"
@@ -1262,23 +1918,29 @@ export default function AdminReports() {
             </div>
           </div>
 
-          {/* BIỂU ĐỒ THỐNG KÊ KẾT QUẢ TRA CỨU HÓA ĐƠN (THEO YÊU CẦU HÌNH 2) */}
+          {/* BIỂU ĐỒ THỐNG KÊ KẾT QUẢ TRA CỨU HÓA ĐƠN */}
           {advancedSearchResults.length > 0 && (
             <AdvancedSearchChart searchResults={advancedSearchResults} />
           )}
 
           {/* Bảng kết quả tra cứu */}
-          <div className="bg-white rounded-3xl border border-stone-200 shadow-xs overflow-hidden">
+          <div className="bg-white rounded-3xl border border-stone-200 shadow-xs overflow-x-auto">
             <div className="p-4 border-b border-stone-100 flex items-center justify-between">
               <h3 className="text-xs font-black text-stone-800">
                 Danh Sách Hóa Đơn Thỏa Điều Kiện ({advancedSearchResults.length} đơn)
+                {Array.isArray(backendSearchOrders) && (
+                  <span className="ml-2 text-[10px] font-bold bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full">
+                    Đã lọc bằng SQL MySQL
+                  </span>
+                )}
               </h3>
             </div>
 
-            <table className="w-full text-left text-xs">
+            <table className="w-full text-left text-xs min-w-[680px]">
               <thead>
                 <tr className="bg-stone-50 border-b border-stone-100 text-[11px] font-bold text-stone-500">
                   <th className="py-3 px-4">Mã Đơn</th>
+                  <th className="py-3 px-4">Ngày Đặt</th>
                   <th className="py-3 px-4">Khách Hàng</th>
                   <th className="py-3 px-4">Số Điện Thoại</th>
                   <th className="py-3 px-4">Hình Thức</th>
@@ -1289,14 +1951,15 @@ export default function AdminReports() {
               <tbody className="divide-y divide-stone-100 text-stone-700">
                 {advancedSearchResults.length === 0 ? (
                   <tr>
-                    <td colSpan="6" className="py-8 text-center text-stone-400">
-                      Không tìm thấy hóa đơn nào phù hợp với bộ lọc hiện tại!
+                    <td colSpan="7" className="py-8 text-center text-stone-400">
+                      Không tìm thấy hóa đơn nào phù hợp với biểu thức điều kiện hiện tại!
                     </td>
                   </tr>
                 ) : (
                   advancedSearchResults.map((ord) => (
                     <tr key={ord.id} className="hover:bg-stone-50/60 transition">
                       <td className="py-3 px-4 font-black text-stone-900">#{ord.id}</td>
+                      <td className="py-3 px-4 text-stone-500">{ord.orderDate}</td>
                       <td className="py-3 px-4 font-bold">{ord.customerName}</td>
                       <td className="py-3 px-4 text-stone-500">{ord.customerPhone}</td>
                       <td className="py-3 px-4 uppercase text-[10px] font-bold text-stone-500">
@@ -1308,7 +1971,7 @@ export default function AdminReports() {
                         </span>
                       </td>
                       <td className="py-3 px-4 text-right font-black text-orange-600">
-                        {ord.totalAmount?.toLocaleString('vi-VN')}đ
+                        {(Number(ord.totalAmount) || 0).toLocaleString('vi-VN')}đ
                       </td>
                     </tr>
                   ))

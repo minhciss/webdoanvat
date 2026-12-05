@@ -19,6 +19,9 @@ export default function CartView() {
     clearCart,
     cartSubtotal,
     shippingFee,
+    matchedInvoiceTier,
+    tierDiscountAmount,
+    voucherDiscountAmount,
     discountAmount,
     cartTotal,
     appliedVoucher,
@@ -28,19 +31,16 @@ export default function CartView() {
     setCustomerTab,
     lastViewedProduct,
     continueShopping,
-    invoiceTiers,
   } = useApp();
 
   const [inputCode, setInputCode] = useState('');
 
-  const matchedTier = [...(invoiceTiers || [])]
-    .filter((t) => t.active && cartSubtotal >= t.minOrder)
-    .sort((a, b) => b.minOrder - a.minOrder)[0];
+  const matchedTier = matchedInvoiceTier;
 
-  const handleApplyVoucher = (e) => {
+  const handleApplyVoucher = async (e) => {
     e.preventDefault();
     if (inputCode) {
-      applyVoucher(inputCode);
+      await applyVoucher(inputCode);
       setInputCode('');
     }
   };
@@ -265,9 +265,21 @@ export default function CartView() {
                   )}
                 </span>
               </div>
-              {discountAmount > 0 && (
+              {tierDiscountAmount > 0 && matchedTier && (
+                <div className="flex justify-between text-blue-600 font-bold">
+                  <span>Chiết khấu {matchedTier.badge || matchedTier.title}:</span>
+                  <span>-{tierDiscountAmount.toLocaleString('vi-VN')}đ</span>
+                </div>
+              )}
+              {voucherDiscountAmount > 0 && (
                 <div className="flex justify-between text-emerald-600 font-bold">
                   <span>Giảm giá Voucher:</span>
+                  <span>-{voucherDiscountAmount.toLocaleString('vi-VN')}đ</span>
+                </div>
+              )}
+              {discountAmount > 0 && tierDiscountAmount === 0 && voucherDiscountAmount === 0 && (
+                <div className="flex justify-between text-emerald-600 font-bold">
+                  <span>Giảm giá:</span>
                   <span>-{discountAmount.toLocaleString('vi-VN')}đ</span>
                 </div>
               )}

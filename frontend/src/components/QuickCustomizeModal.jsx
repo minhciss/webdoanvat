@@ -47,11 +47,25 @@ const DRINK_TOPPINGS = [
 ];
 
 export default function QuickCustomizeModal() {
-  const { customizingProduct, closeQuickCustomize, addToCart } = useApp();
-
+  const { customizingProduct, closeQuickCustomize, addToCart, getProductPromoPrice } = useApp();
   if (!customizingProduct) return null;
+  return (
+    <QuickCustomizeModalInner
+      product={customizingProduct}
+      closeQuickCustomize={closeQuickCustomize}
+      addToCart={addToCart}
+      getProductPromoPrice={getProductPromoPrice}
+    />
+  );
+}
 
-  const product = customizingProduct;
+function QuickCustomizeModalInner({
+  product,
+  closeQuickCustomize,
+  addToCart,
+  getProductPromoPrice,
+}) {
+  const promoInfo = getProductPromoPrice(product);
 
   // Phân loại nhóm món ăn chuẩn xác và đồng bộ 100% với ProductDetailView & ProductCard
   const isDrink =
@@ -168,7 +182,7 @@ export default function QuickCustomizeModal() {
     ? 0
     : selectedFoodToppings.reduce((sum, t) => sum + t.price, 0);
 
-  const unitPriceWithToppings = product.price + toppingsTotal;
+  const unitPriceWithToppings = promoInfo.effectivePrice + toppingsTotal;
   const grandTotal = unitPriceWithToppings * quantity;
 
   // Xác nhận thêm vào giỏ hàng

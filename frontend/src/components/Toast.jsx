@@ -20,7 +20,7 @@ export default function Toast() {
   };
 
   return (
-    <div className="fixed bottom-6 right-6 z-50 animate-bounce duration-300">
+    <div className="no-print fixed bottom-6 right-6 z-50 animate-bounce duration-300">
       <div
         className={`flex items-center gap-3 px-4 py-3 rounded-xl shadow-xl border ${
           borders[toast.type || 'success']

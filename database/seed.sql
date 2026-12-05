@@ -1,12 +1,22 @@
 -- ==============================================================================
 -- DATABASE SEED DATA: ĂNVẶTPRO E-COMMERCE SYSTEM
--- Dữ liệu mẫu khởi tạo đầy đủ cho đồ án Công nghệ Phần mềm
+-- Dữ liệu đồng bộ 100% khóa ngoại (FK), số tiền & thống kê 3 năm (2024 - 2026)
 -- ==============================================================================
 
+SET NAMES utf8mb4;
+SET CHARACTER SET utf8mb4;
 USE `webdoanvat`;
 
--- Xóa dữ liệu cũ theo thứ tự ràng buộc khóa ngoại
 SET FOREIGN_KEY_CHECKS = 0;
+TRUNCATE TABLE `single_use_vouchers`;
+TRUNCATE TABLE `single_use_campaigns`;
+TRUNCATE TABLE `invoice_tiers`;
+TRUNCATE TABLE `product_promotion_items`;
+TRUNCATE TABLE `product_promotions`;
+TRUNCATE TABLE `customer_ranks`;
+TRUNCATE TABLE `inventory_logs`;
+TRUNCATE TABLE `shipping_addresses`;
+TRUNCATE TABLE `review_replies`;
 TRUNCATE TABLE `audit_logs`;
 TRUNCATE TABLE `reviews`;
 TRUNCATE TABLE `order_items`;
@@ -17,68 +27,357 @@ TRUNCATE TABLE `categories`;
 TRUNCATE TABLE `users`;
 SET FOREIGN_KEY_CHECKS = 1;
 
--- 1. SEED DỮ LIỆU NGƯỜI DÙNG
-INSERT INTO `users` (`id`, `full_name`, `email`, `phone`, `password_hash`, `role`, `address`, `loyalty_points`) VALUES
-('USR-ADMIN', 'Quản Trị Viên', 'admin@anvatpro.vn', '0901234567', '$2b$10$abcdefghijklmnopqrstuvwxyz123456', 'admin', 'Văn phòng ĂnVặtPro, Quận 1, TP.HCM', 1000),
-('USR-01', 'Nguyễn Văn An', 'khachhang@anvatpro.vn', '0909123456', '$2b$10$abcdefghijklmnopqrstuvwxyz123456', 'customer', '72 Lê Thánh Tôn, Bến Nghé, Quận 1, TP.HCM', 240),
-('USR-02', 'Nguyễn Thu Trang', 'thutrang@gmail.com', '0912345678', '$2b$10$abcdefghijklmnopqrstuvwxyz123456', 'customer', 'Tòa Landmark 81, P.22, Bình Thạnh, TP.HCM', 150),
-('USR-03', 'Trần Văn Hoàng', 'hoangtran@gmail.com', '0988776655', '$2b$10$abcdefghijklmnopqrstuvwxyz123456', 'customer', '45 Lê Duẩn, P. Bến Nghé, Quận 1, TP.HCM', 320);
+-- 1. SEED NGƯỜI DÙNG (admin@anvatpro.vn / pass: 123456 | khachhang@anvatpro.vn / pass: password123 | locked@anvatpro.vn / pass: 123456)
+INSERT INTO `users` (`id`, `full_name`, `email`, `phone`, `password_hash`, `role`, `address`, `loyalty_points`, `order_count`, `total_spent`, `rank_name`, `status`, `note`, `is_active`) VALUES
+('USR-ADMIN', 'Quản Trị Viên (Admin)', 'admin@anvatpro.vn', '0901234567', 'scrypt$anvatpro_admin_salt_2026$d19d2368e239f3eda6cbbdc5f12246d4cb48809bd1fc0d2a63e49630e8caa201', 'admin', 'Văn phòng ĂnVặtPro, Quận 1, TP.HCM', 1000, 0, 0, 'Quản Trị', 'active', 'Tài khoản Quản trị viên hệ thống', TRUE),
+('USR-01', 'Nguyễn Văn An', 'khachhang@anvatpro.vn', '0909123456', 'scrypt$anvatpro_testapi_salt_2026$454db2d1dfe5d489ab9ee9dc47a40417328b2f44aae001a0517b499157996b92', 'customer', '72 Lê Thánh Tôn, Bến Nghé, Quận 1, TP.HCM', 240, 2, 247000, 'VIP', 'active', 'Khách VIP thân thiết, thích ăn cay vừa, chuộng sốt bơ trứng muối.', TRUE),
+('USR-02', 'Lê Minh Anh', 'minhanh@gmail.com', '0903112233', 'scrypt$anvatpro_cust_salt_2026$dff491902da108e16f5e0a7286640e2a55b710340a16e753253b812c4f15d741', 'customer', '123 Sư Vạn Hạnh, P.12, Quận 10, TP.HCM', 150, 3, 350000, 'VIP', 'active', 'Hay đặt combo cày phim cuối tuần.', TRUE),
+('USR-03', 'Hoàng Thị Thảo', 'thaoxinh@gmail.com', '0934556677', 'scrypt$anvatpro_cust_salt_2026$dff491902da108e16f5e0a7286640e2a55b710340a16e753253b812c4f15d741', 'customer', '88 Nguyễn Đình Chiểu, Đa Kao, Quận 1, TP.HCM', 80, 1, 185000, 'Thành viên', 'active', 'Khách ăn vặt văn phòng.', TRUE),
+('USR-04', 'Phạm Đức Dũng', 'dungpham@gmail.com', '0977889900', 'scrypt$anvatpro_cust_salt_2026$dff491902da108e16f5e0a7286640e2a55b710340a16e753253b812c4f15d741', 'customer', 'Kí túc xá Khu B ĐHQG TP.HCM, Dĩ An, Bình Dương', 20, 1, 95000, 'Mới', 'active', 'Sinh viên ĐHQG.', TRUE),
+('USR-05', 'Trần Văn Hoàng', 'hoangtran@gmail.com', '0988776655', 'scrypt$anvatpro_cust_salt_2026$dff491902da108e16f5e0a7286640e2a55b710340a16e753253b812c4f15d741', 'customer', '45 Lê Duẩn, P. Bến Nghé, Quận 1, TP.HCM', 400, 5, 620000, 'Kim Cương', 'active', 'Khách hàng Kim Cương, thường xuyên gọi tiệc công ty.', TRUE),
+('USR-06', 'Lộc (Khách vãng lai)', 'loc@gmail.com', '0905181124', 'scrypt$anvatpro_cust_salt_2026$dff491902da108e16f5e0a7286640e2a55b710340a16e753253b812c4f15d741', 'customer', '24 Nguyễn Văn Quá, Q.12, TP.HCM', 50, 1, 89000, 'Mới', 'active', 'Khách đặt chân gà sốt thái qua website.', TRUE),
+('USR-07', 'minhzz0201', 'minhzz0201@gmail.com', '0912020101', 'scrypt$anvatpro_cust_salt_2026$dff491902da108e16f5e0a7286640e2a55b710340a16e753253b812c4f15d741', 'customer', '123 Cách Mạng Tháng 8, P.7, Q.3, TP.HCM', 300, 2, 185000, 'VIP', 'active', 'Tài khoản khách hàng thành viên minhzz0201.', TRUE),
+('USR-LOCKED', 'Tài Khoản Vi Phạm (Đã Khóa)', 'locked@anvatpro.vn', '0999888777', 'scrypt$anvatpro_cust_salt_2026$dff491902da108e16f5e0a7286640e2a55b710340a16e753253b812c4f15d741', 'customer', 'TP.HCM', 0, 1, 0, 'Mới', 'blocked', 'Tài khoản mẫu bị khóa để kiểm thử tính năng chặn đăng nhập.', FALSE);
 
--- 2. SEED DANH MỤC
+-- 2. SEED DANH MỤC (6 danh mục)
 INSERT INTO `categories` (`id`, `name`, `slug`, `icon`, `description`, `display_order`, `is_active`) VALUES
-('banh-trang', 'Bánh tráng', 'banh-trang', 'Flame', 'Các loại bánh tráng cuộn, trộn sa tế, phơi sương nướng sốt trứng muối', 1, TRUE),
-('do-chien', 'Đồ chiên giòn', 'do-chien', 'Utensils', 'Cá viên chiên mắm tóp mỡ, nem chua rán, khoai tây lắc phô mai', 2, TRUE),
-('an-vat-cay', 'Ăn vặt cay tê', 'an-vat-cay', 'Soup', 'Chân gà rút xương sốt Thái cay nồng, khô bò lá chanh cháy tỏi', 3, TRUE),
-('che-trang-mieng', 'Chè & Tráng miệng', 'che-trang-mieng', 'IceCream', 'Chè khúc bạch thanh mát, tàu hũ trân châu cốt dừa', 4, TRUE),
-('tra-sua-nuoc', 'Trà sữa & Nước', 'tra-sua-nuoc', 'Coffee', 'Trà mãng cầu nhiệt đới, trà sữa hoàng kim giải khát đã khát', 5, TRUE),
-('combo', 'Combo cày phim', 'combo', 'PackageCheck', 'Set tiết kiệm kết hợp nhiều món siêu hời cho nhóm bạn', 6, TRUE);
+('banh-trang', 'Bánh tráng', 'banh-trang', 'Flame', 'Danh mục Bánh tráng tại ĂnVặtPro', 1, TRUE),
+('do-chien', 'Đồ chiên giòn', 'do-chien', 'Utensils', 'Danh mục Đồ chiên giòn tại ĂnVặtPro', 2, TRUE),
+('an-vat-cay', 'Ăn vặt cay tê', 'an-vat-cay', 'Soup', 'Danh mục Ăn vặt cay tê tại ĂnVặtPro', 3, TRUE),
+('che-trang-mieng', 'Chè & Tráng miệng', 'che-trang-mieng', 'IceCream', 'Danh mục Chè & Tráng miệng tại ĂnVặtPro', 4, TRUE),
+('tra-sua-nuoc', 'Trà sữa & Nước', 'tra-sua-nuoc', 'Coffee', 'Danh mục Trà sữa & Nước tại ĂnVặtPro', 5, TRUE),
+('combo', 'Combo cày phim', 'combo', 'PackageCheck', 'Danh mục Combo cày phim tại ĂnVặtPro', 6, TRUE);
 
--- 3. SEED SẢN PHẨM
-INSERT INTO `products` (`id`, `category_id`, `name`, `price`, `original_price`, `discount_percent`, `rating`, `review_count`, `sold_count`, `stock`, `default_spice`, `spice_levels`, `image_url`, `description`, `ingredients`, `is_flash_sale`, `is_best_seller`, `is_new`, `status`) VALUES
-('BT-01', 'banh-trang', 'Bánh Tráng Cuốn Sốt Bơ Trứng Muối', 32000, 40000, 20, 4.9, 142, 1250, 45, 'Cay vừa', '["Không cay", "Cay nhẹ", "Cay vừa", "Cay tê tái"]', 'https://images.unsplash.com/photo-1541696432-82c6da8ce7bf?w=600&auto=format&fit=crop&q=80', 'Bánh tráng dẻo Tây Ninh cuộn đẫm nhân ruốc tôm hành phi giòn tan, phủ đẫm sốt bơ trứng muối béo ngậy độc quyền ĂnVặtPro.', 'Bánh tráng dẻo, sốt bơ vàng béo, sốt trứng muối sệt, hành phi giòn, khô bò, ruốc tôm, trứng cút lòng đào.', TRUE, TRUE, FALSE, 'available'),
-('BT-02', 'banh-trang', 'Bánh Tráng Trộn Sa Tế Khô Bò Cháy Tỏi', 28000, 35000, 20, 4.8, 98, 940, 3, 'Cay vừa', '["Cay nhẹ", "Cay vừa", "Cay tê tái"]', 'https://images.unsplash.com/photo-1563245372-f21724e3856d?w=600&auto=format&fit=crop&q=80', 'Bánh tráng trộn sợi dẻo thấm đẫm sa tế tôm cay nồng, topping ngập tràn khô bò đen, mực sợi, lạc rang và rau răm thơm nức.', 'Bánh tráng sợi dẻo, sa tế ớt hiểm, muối tôm loại 1, khô bò cay, trứng cút luộc, xoài xanh bào sợi.', FALSE, TRUE, FALSE, 'available'),
-('BT-03', 'banh-trang', 'Bánh Tráng Phơi Sương Chấm Sốt Me Bơ', 35000, 35000, 0, 4.9, 65, 780, 60, 'Cay nhẹ', '["Không cay", "Cay nhẹ", "Cay vừa"]', 'https://images.unsplash.com/photo-1601050690597-df0568f70950?w=600&auto=format&fit=crop&q=80', 'Đặc sản phơi sương Trảng Bàng siêu mềm dẻo, set bao gồm sốt me chua cay sánh mịn hòa quyện bơ béo và muối tôm hột.', 'Bánh tráng phơi sương 10 miếng, hũ sốt me chua ngọt cay, bơ béo thơm, muối tôm Tây Ninh, hành tỏi phi.', FALSE, FALSE, TRUE, 'available'),
-('DC-01', 'do-chien', 'Cá Viên Chiên Mắm Tỏi Ớt Thập Cẩm (Set Lớn)', 65000, 75000, 13, 4.9, 184, 1890, 25, 'Cay vừa', '["Không cay", "Cay nhẹ", "Cay vừa", "Cay tê tái"]', 'https://images.unsplash.com/photo-1562967914-608f82629710?w=600&auto=format&fit=crop&q=80', 'Mẹt cá viên chiên mắm thơm lừng xèo xèo gồm cá viên, bò viên, tôm viên, chả cá cốm, đậu bắp xào và tóp mỡ giòn rụm.', 'Cá viên, bò viên, chả tôm cốm, xúc xích, đậu bắp non, tỏi cô đơn phi giòn, tóp mỡ da giòn rụm, nước mắm nhĩ.', TRUE, TRUE, FALSE, 'available'),
-('DC-02', 'do-chien', 'Khoai Tây Lắc Phô Mai Lốc Xoáy Khổng Lồ', 30000, 35000, 14, 4.7, 72, 850, 40, 'Không cay', '["Không cay", "Cay nhẹ"]', 'https://images.unsplash.com/photo-1573080496219-bb080dd4f877?w=600&auto=format&fit=crop&q=80', 'Khoai tây cắt que nhập khẩu giòn rụm bên ngoài bở mềm bên trong, lắc đều bột phô mai Tornado béo ngọt mặn mà.', 'Khoai tây Bỉ cao cấp, bột phô mai truyền thống, muối tỏi thảo mộc, dầu thực vật cao cấp chiên mới mỗi ngày.', FALSE, FALSE, FALSE, 'available'),
-('AV-01', 'an-vat-cay', 'Chân Gà Rút Xương Sốt Thái Chua Cay Tê Tái', 69000, 85000, 19, 4.9, 210, 2100, 15, 'Cay tê tái', '["Cay vừa", "Cay tê tái"]', 'https://images.unsplash.com/photo-1527477378734-75eb994514ba?w=600&auto=format&fit=crop&q=80', 'Chân gà tươi rút xương giòn sần sật ngâm đẫm sốt Thái cay xé lưỡi, quyện lẫn vị chua dịu của cóc bao tử và sả thơm ngào ngạt.', 'Chân gà tươi CP rút xương, cóc non chua ngọt, xoài non, ớt chỉ thiên, sả bào, quất tươi, nước cốt sốt Thái công thức riêng.', TRUE, TRUE, FALSE, 'available'),
-('TS-01', 'tra-sua-nuoc', 'Trà Mãng Cầu Đậm Vị Nhiệt Đới (Size L)', 35000, 35000, 0, 4.8, 88, 1120, 50, 'Không cay', '["Không cay"]', 'https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?w=600&auto=format&fit=crop&q=80', 'Trà ô long thơm ngát kết hợp cùng múi mãng cầu xiêm tươi ngọt thanh chua nhẹ, giải ngấy tức thì khi ăn đồ cay chiên.', 'Trà Ô Long Lộc Phát, mãng cầu xiêm Đắk Lắk ướp đường phèn, đường mía thanh khiết, thạch nha đam giòn.', FALSE, TRUE, FALSE, 'available'),
-('CB-01', 'combo', 'Combo Cày Phim Cuối Tuần (Dành cho 2 - 3 người)', 135000, 165000, 18, 5.0, 156, 1420, 18, 'Cay vừa', '["Không cay", "Cay nhẹ", "Cay vừa", "Cay tê tái"]', 'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=600&auto=format&fit=crop&q=80', 'Set đại tiệc đầy ắp gồm: 1 Bánh tráng cuộn bơ + 1 Mẹt cá viên mắm tỏi + 1 Chân gà sốt Thái + 2 Ly Trà mãng cầu mát lạnh.', 'Trọn bộ 4 món best seller được yêu thích nhất quán, đóng hộp giữ nhiệt kèm đầy đủ đũa thìa và bao tay nilon.', TRUE, TRUE, FALSE, 'available');
+-- 3. SEED SẢN PHẨM (Đủ 20 món ăn + Giá vốn thực tế cost_price)
+INSERT INTO `products` (`id`, `category_id`, `name`, `price`, `cost_price`, `original_price`, `discount_percent`, `rating`, `review_count`, `sold_count`, `stock`, `default_spice`, `spice_levels`, `image_url`, `description`, `ingredients`, `is_flash_sale`, `is_best_seller`, `is_new`, `status`) VALUES
+('BT-01', 'banh-trang', 'Bánh Tráng Cuốn Sốt Bơ Trứng Muối', 32000, 17000, 40000, 20, 4.9, 142, 1250, 45, 'Cay vừa', '["Không cay","Cay nhẹ","Cay vừa","Cay tê tái"]', '/images/products/banh_trang_cuon.jpg', 'Bánh tráng dẻo Tây Ninh cuộn đẫm nhân ruốc tôm hành phi giòn tan, phủ đẫm sốt bơ trứng muối béo ngậy độc quyền ĂnVặtPro.', 'Bánh tráng dẻo, sốt bơ vàng béo, sốt trứng muối sệt, hành phi giòn, khô bò, ruốc tôm, trứng cút lòng đào.', TRUE, TRUE, FALSE, 'available'),
+('BT-02', 'banh-trang', 'Bánh Tráng Trộn Sa Tế Khô Bò Cháy Tỏi', 28000, 15000, 35000, 20, 4.8, 98, 940, 3, 'Cay vừa', '["Cay nhẹ","Cay vừa","Cay tê tái"]', '/images/products/banh_trang_tron.jpg', 'Bánh tráng trộn sợi dẻo thấm đẫm sa tế tôm cay nồng, topping ngập tràn khô bò đen, mực sợi, lạc rang và rau răm thơm nức.', 'Bánh tráng sợi dẻo, sa tế ớt hiểm, muối tôm loại 1, khô bò cay, trứng cút luộc, xoài xanh bào sợi.', FALSE, TRUE, FALSE, 'available'),
+('BT-03', 'banh-trang', 'Bánh Tráng Phơi Sương Chấm Sốt Me Bơ', 35000, 18500, 35000, 0, 4.9, 65, 780, 60, 'Cay nhẹ', '["Không cay","Cay nhẹ","Cay vừa"]', '/images/products/banh_trang_phoi_suong.jpg', 'Đặc sản phơi sương Trảng Bàng siêu mềm dẻo, set bao gồm sốt me chua cay sánh mịn hòa quyện bơ béo và muối tôm hột.', 'Bánh tráng phơi sương 10 miếng, hũ sốt me chua ngọt cay, bơ béo thơm, muối tôm Tây Ninh, hành tỏi phi.', FALSE, FALSE, TRUE, 'available'),
+('BT-04', 'banh-trang', 'Bánh Tráng Nướng Mắm Ruốc Đà Lạt', 25000, 13000, 30000, 17, 4.7, 52, 620, 30, 'Cay vừa', '["Không cay","Cay vừa"]', '/images/products/banh_trang_nuong.jpg', 'Pizza Việt Nam giòn rụm nướng nóng hổi trên than hoa, mắm ruốc thơm lừng, trứng gà, phô mai dẻo kéo sợi.', 'Bánh tráng mè nướng than, trứng gà, phô mai lát, mắm ruốc xào thịt băm, xúc xích, hành lá, tương ớt.', FALSE, FALSE, FALSE, 'available'),
+('DC-01', 'do-chien', 'Cá Viên Chiên Mắm Tỏi Ớt Thập Cẩm (Set Lớn)', 65000, 36000, 85000, 24, 5, 210, 2150, 25, 'Cay vừa', '["Không cay","Cay nhẹ","Cay vừa","Cay tê tái"]', '/images/products/ca_vien_chien.jpg', 'Mẹt cá viên chiên gồm bò viên, tôm viên, chả cá cốm, xúc xích chiên xóc mắm tỏi thơm lừng, tóp mỡ giòn rụm và dưa chuột chua ngọt.', 'Bò viên giòn, tôm viên, cá viên thì là, đậu bắp, nước mắm nhĩ cô đặc, tỏi cô đơn phi giòn, tóp mỡ.', TRUE, TRUE, FALSE, 'available'),
+('DC-02', 'do-chien', 'Khoai Tây Lốc Xoáy Lắc Phô Mai Trứng Muối', 25000, 13000, 30000, 17, 4.8, 44, 510, 50, 'Không cay', '["Không cay","Cay nhẹ"]', '/images/products/khoai_tay_loc_xoay.jpg', 'Khoai tây tươi cắt xoắn ốc giòn tan bọc lớp bột chiên hảo hạng, rắc ngập bột phô mai mặn ngọt thơm phức.', 'Khoai tây Đà Lạt nguyên củ, bột phô mai Cheddar hảo hạng, bột trứng muối béo, dầu đậu nành nguyên chất.', FALSE, FALSE, FALSE, 'available'),
+('DC-03', 'do-chien', 'Nem Chua Rán Phố Cổ Hà Nội Giòn Cay (6 Chiếc)', 45000, 24000, 50000, 10, 4.9, 89, 1100, 4, 'Cay vừa', '["Không cay","Cay vừa"]', '/images/products/nem_chua_ran.jpg', 'Nem chua rán gia truyền chuẩn vị phố cổ, vỏ ngoài giòn rụm bột xù, bên trong dẻo mềm ngọt vị thịt chấm tương ớt Mường Khương.', 'Thịt lợn nạc tươi, bì heo làm sạch thái chỉ, bột chiên xù cao cấp, tương ớt đặc sản cay nồng.', FALSE, TRUE, FALSE, 'available'),
+('DC-04', 'do-chien', 'Phô Mai Que Kéo Sợi Hoàng Kim (4 Chiếc)', 36000, 19000, 40000, 10, 4.7, 38, 460, 35, 'Không cay', '["Không cay"]', '/images/products/pho_mai_que.jpg', 'Mozzarella nhập khẩu nguyên khối béo ngậy, kéo sợi siêu dài, vỏ chiên xù vàng ươm chấm kèm sốt tương cà ngọt.', 'Phô mai Mozzarella New Zealand, bột chiên xù, trứng gà, sốt mayonnaise cay nhẹ.', FALSE, FALSE, FALSE, 'available'),
+('AV-01', 'an-vat-cay', 'Chân Gà Rút Xương Sốt Thái Chua Cay Tê Tái', 69000, 39000, 90000, 23, 5, 312, 3400, 18, 'Cay tê tái', '["Cay nhẹ","Cay vừa","Cay tê tái"]', '/images/products/chan_ga_sot_thai.jpg', 'Chân gà tươi rút xương giòn sần sật ngâm sốt Thái sánh đặc từ cốt tắc, sả, ớt xiêm rừng và cóc non chua giòn.', 'Chân gà rút xương tươi, nước cốt tắc tươi nguyên chất, đường thốt nốt, ớt hiểm, sả cây, lá chanh, cóc bao tử.', TRUE, TRUE, FALSE, 'available'),
+('AV-02', 'an-vat-cay', 'Khô Bò Miếng Mềm Cay Lá Chanh Hũ 250g', 95000, 56000, 120000, 21, 4.9, 165, 1800, 40, 'Cay vừa', '["Cay vừa","Cay tê tái"]', '/images/products/kho_bo.jpg', 'Thịt bò bắp tươi tẩm ướp ngũ vị, ớt tươi và sấy mềm mọng nước, thơm nồng mùi lá chanh tươi, lai rai cực cuốn.', 'Thịt bò bắp chọn lọc 100%, ớt tươi sấy khô, tỏi Lý Sơn phi thơm, lá chanh sấy lạnh giữ màu, mật ong rừng.', FALSE, TRUE, FALSE, 'available'),
+('AV-03', 'an-vat-cay', 'Khô Gà Lá Chanh Cay Giòn Cay Hũ 300g', 55000, 30000, 65000, 15, 4.8, 120, 2200, 80, 'Cay vừa', '["Cay nhẹ","Cay vừa"]', '/images/products/kho_ga.jpg', 'Ức gà xé sợi tẩm ướp cay tê đậm đà, sấy khô giòn tan, màu vàng óng tự nhiên với hương thơm đặc trưng của lá chanh.', 'Thịt ức gà ta tươi, nước mắm nguyên chất, ớt trái nguyên cuống, lá chanh tươi sấy thơm giòn.', FALSE, FALSE, FALSE, 'available'),
+('AV-04', 'an-vat-cay', 'Bắp Rang Lắc Phô Mai Trứng Muối Cay Ngọt', 28000, 15000, 35000, 20, 4.7, 76, 950, 45, 'Cay nhẹ', '["Không cay","Cay nhẹ","Cay vừa"]', '/images/products/bap_rang_bo.jpg', 'Bắp nếp sấy giòn xốp bung đều hạt, xóc đẫm gia vị mặn ngọt cay và bột phô mai trứng muối béo ngậy.', 'Hạt ngô nếp chọn lọc, bơ lạt thực vật, ớt khô tán mịn, bột lòng đỏ trứng muối sấy, bột phô mai.', FALSE, FALSE, FALSE, 'available'),
+('CH-01', 'che-trang-mieng', 'Chè Khúc Bạch Hạnh Nhân Thanh Mát', 35000, 18000, 40000, 12, 4.9, 94, 1400, 20, 'Không cay', '["Không cay"]', '/images/products/che_khuc_bach.jpg', 'Từng viên khúc bạch phô mai sữa dẻo mềm tan trong miệng, ăn kèm vải thiều mọng nước, hạnh nhân rang giòn và nước đường phèn hoa nhài.', 'Sữa tươi thanh trùng, phô mai tươi, gelatin lá, vải ngâm đường phèn, hạnh nhân thái lát nướng vàng, hạt chia.', FALSE, TRUE, FALSE, 'available'),
+('CH-02', 'che-trang-mieng', 'Chè Dừa Dầm Hải Phòng Thạch Cốt Dừa', 32000, 16500, 35000, 8, 4.8, 68, 890, 2, 'Không cay', '["Không cay"]', '/images/products/che_dua_dam.jpg', 'Cùi dừa non giòn sần sật, thạch dừa thanh mát và trân châu nhân dừa chan ngập nước cốt dừa sánh đặc thơm béo.', 'Cùi dừa xiêm non, trân châu dừa handmade, thạch dừa xiêm, nước cốt dừa ép tươi đun lá dứa.', FALSE, FALSE, FALSE, 'available'),
+('CH-03', 'che-trang-mieng', 'Set Bánh Flan Cốt Dừa Sữa Tươi (3 Chiếc)', 30000, 15000, 30000, 0, 4.7, 42, 600, 28, 'Cốt dừa & Cà phê phin, Ngọt vừa phải', '["Không cay"]', '/images/products/banh_flan.jpg', 'Bánh flan mềm mịn không rỗ, béo ngậy vị trứng gà và sữa tươi nguyên kem, ngập sốt caramel ngọt đắng nhẹ và nước cốt dừa thơm béo.', 'Trứng gà tươi, sữa tươi có đường, đường caramel thắng vừa lửa, nước cốt dừa béo thơm, cà phê phin ăn kèm.', FALSE, FALSE, TRUE, 'available'),
+('TS-01', 'tra-sua-nuoc', 'Trà Mãng Cầu Đậm Vị Nhiệt Đới (Size L)', 35000, 16000, 42000, 16, 4.9, 188, 2600, 70, 'Không cay', '["Không cay"]', '/images/products/tra_mang_cau.jpg', 'Trà lài ủ lạnh thơm thanh khiết kết hợp cùng thịt mãng cầu xiêm chua ngọt giòn giòn, uống kèm món cay giải ngấy cực đã.', 'Trà xanh hoa nhài cao cấp, thịt mãng cầu xiêm tươi ướp đường cát vàng, cốt tắc tươi, đá sạch tinh khiết.', TRUE, TRUE, FALSE, 'available'),
+('TS-02', 'tra-sua-nuoc', 'Trà Sữa Trân Châu Hoàng Kim Đường Đen', 38000, 17500, 45000, 15, 4.8, 140, 1950, 50, 'Không cay', '["Không cay"]', '/images/products/tra_sua_tran_chau.jpg', 'Cốt hồng trà Assam đậm đà dậy vị trà, sữa tươi béo thơm kết hợp trân châu hoàng kim dẻo mềm ướp đường đen nấu chậm.', 'Hồng trà Assam nhập khẩu, sữa bột nguyên kem cao cấp, trân châu bột sắn nấu mật mía đường đen.', FALSE, FALSE, FALSE, 'available'),
+('TS-03', 'tra-sua-nuoc', 'Milo Dầm Trân Châu Kem Cheese Ngập Topping', 36000, 18000, 40000, 10, 4.8, 82, 1150, 35, 'Không cay', '["Không cay"]', '/images/products/milo_dam.jpg', 'Sốt Milo đặc sánh ngọt đậm, đá bào dầm đều, ngập ngụa trân châu đen, thạch phô mai và lớp kem mặn béo ngậy.', 'Bột cacao lúa mạch Milo chính hãng, sữa đặc Ông Thọ, trân châu đen dẻo, kem cheese phô mai béo mặn.', FALSE, FALSE, FALSE, 'available'),
+('CB-01', 'combo', 'Combo Cày Phim Cuối Tuần (Dành cho 2 - 3 người)', 135000, 74000, 175000, 23, 5, 220, 1850, 25, 'Cay vừa', '["Cay vừa"]', '/images/products/combo_cay_phim.jpg', 'Combo hoàn hảo xem Netflix: 1 Bánh tráng cuốn bơ trứng muối + 1 Chân gà rút xương sốt Thái + 1 Nem chua rán + 2 Ly Trà mãng cầu size L.', 'Gồm đầy đủ 4 món hot nhất kèm sốt chấm và rau dưa ăn kèm.', TRUE, TRUE, FALSE, 'available'),
+('CB-02', 'combo', 'Combo Siêu Cay Thách Thức Vị Giác (Ăn vặt cay)', 155000, 88000, 195000, 20, 4.9, 95, 910, 15, 'Cay tê tái', '["Cay tê tái"]', '/images/products/combo_sieu_cay.jpg', 'Dành riêng cho tín đồ mê cay: 1 Mẹt cá viên mắm ớt + 1 Hũ khô bò lá chanh 250g + 1 Bánh tráng sa tế ớt hiểm + 2 Trà sữa trân châu hạ hỏa.', 'Món cay tẩm ớt hiểm tự nhiên, kèm trà sữa làm dịu tức thì vị cay trên đầu lưỡi.', FALSE, FALSE, TRUE, 'available');
 
--- 4. SEED VOUCHERS
-INSERT INTO `vouchers` (`id`, `code`, `discount_amount`, `discount_type`, `min_order_amount`, `expiry_date`, `usage_limit`, `used_count`, `description`, `is_active`) VALUES
-('VOUCHER-01', 'ANVAT20', 20000, 'fixed', 100000, '2026-12-31', 500, 128, 'Giảm ngay 20.000đ cho đơn hàng đồ ăn vặt từ 100.000đ', TRUE),
-('VOUCHER-02', 'ANVAT50', 50000, 'fixed', 250000, '2026-12-31', 200, 45, 'Giảm siêu khủng 50.000đ cho đơn tiệc đông người từ 250.000đ', TRUE),
-('VOUCHER-03', 'BANHTRANG15', 15000, 'fixed', 80000, '2026-11-30', 300, 89, 'Giảm 15.000đ cho tín đồ đam mê mọi thể loại bánh tráng', TRUE),
-('VOUCHER-04', 'FREESHIP', 20000, 'fixed', 120000, '2026-12-31', 1000, 312, 'Hỗ trợ miễn phí vận chuyển tối đa 20.000đ cho đơn từ 120.000đ', TRUE),
-('VOUCHER-05', 'CHAOBANMOI', 25000, 'fixed', 50000, '2026-12-31', 200, 67, 'Giảm 25.000đ cho khách hàng đặt đơn đầu tiên', TRUE);
+-- 4. SEED VOUCHER ĐẠI TRÀ
+INSERT INTO `vouchers` (`id`, `code`, `name`, `discount_amount`, `discount_type`, `max_discount`, `min_order_amount`, `expiry_date`, `usage_limit`, `used_count`, `description`, `is_active`) VALUES
+('VOUCHER-01', 'ANVAT20', 'Giảm 20K cho đơn từ 100K', 20000, 'fixed', 20000, 100000, '2026-12-31', 500, 128, 'Giảm ngay 20.000đ cho đơn hàng từ 100.000đ', TRUE),
+('VOUCHER-02', 'ANVAT50', 'Giảm 50K cho đơn lớn', 50000, 'fixed', 50000, 200000, '2026-12-31', 500, 45, 'Giảm trực tiếp 50.000đ cho đơn hàng từ 200.000đ', TRUE),
+('VOUCHER-03', 'FREESHIP', 'Miễn phí giao hàng', 20000, 'shipping', 20000, 100000, '2026-12-31', 500, 57, 'Giảm 20.000đ phí giao hàng cho đơn từ 100.000đ', TRUE),
+('VOUCHER-04', 'BANHTRANG15', 'Giảm 15% thả ga', 15, 'percent', 35000, 80000, '2026-11-30', 500, 69, 'Giảm 15% tối đa 35.000đ cho hóa đơn từ 80.000đ', TRUE),
+('VOUCHER-05', 'CHAOBANMOI', 'Tặng bạn mới 25K', 25000, 'fixed', 25000, 60000, '2026-12-31', 500, 81, 'Giảm 25.000đ cho khách hàng đặt đơn đầu tiên', TRUE);
 
--- 5. SEED ĐƠN HÀNG
-INSERT INTO `orders` (`id`, `user_id`, `customer_name`, `customer_phone`, `shipping_address`, `order_date`, `status`, `payment_method`, `payment_status`, `shipping_fee`, `discount_amount`, `voucher_code`, `total_amount`, `note`) VALUES
-('AV-89211', 'USR-02', 'Nguyễn Thu Trang', '0912345678', 'Tòa Landmark 81, P.22, Bình Thạnh, TP.HCM', '2026-10-23 16:20:00', 'pending', 'vietqr', 'paid', 20000, 25000, 'CHAOBANMOI', 147000, 'Bánh tráng cuốn cho nhiều sốt bơ nhé quán ơi, cay vừa thôi ạ!'),
-('AV-77420', 'USR-03', 'Trần Văn Hoàng', '0988776655', '45 Lê Duẩn, P. Bến Nghé, Quận 1, TP.HCM', '2026-10-23 15:45:00', 'confirmed', 'momo', 'paid', 20000, 50000, 'ANVAT50', 205000, 'Giao giờ hành chính, gọi trước 5 phút giúp em.'),
-('AV-65103', NULL, 'Lê Minh Anh', '0903112233', '123 Sư Vạn Hạnh, P.12, Quận 10, TP.HCM', '2026-10-23 14:15:00', 'shipping', 'cod', 'unpaid', 15000, 0, NULL, 110000, 'Đem theo tiền thừa 500k giúp mình nhé shipper.'),
-('AV-51299', NULL, 'Hoàng Thị Thảo', '0934556677', '88 Nguyễn Đình Chiểu, Đa Kao, Quận 1, TP.HCM', '2026-10-22 19:30:00', 'completed', 'vietqr', 'paid', 20000, 35000, 'BANHTRANG15', 185000, 'Đã nhận đồ ăn nóng giòn rất ưng ý!'),
-('AV-41002', NULL, 'Phạm Đức Dũng', '0977889900', 'Kí túc xá Khu B ĐHQG TP.HCM, Dĩ An, Bình Dương', '2026-10-21 11:10:00', 'cancelled', 'cod', 'unpaid', 30000, 0, NULL, 95000, 'Khách đổi ý đi ăn cơm trưa cùng bạn nên hủy đơn.');
+-- 5. SEED ĐƠN HÀNG & CHI TIẾT ĐƠN HÀNG (2024 - 2025 - 2026, khớp 100% tổng tiền & FK)
+INSERT INTO `orders` (`id`, `user_id`, `customer_name`, `customer_phone`, `shipping_address`, `order_date`, `status`, `payment_method`, `payment_status`, `shipping_fee`, `discount_amount`, `promo_discount`, `promo_title`, `voucher_code`, `total_amount`, `note`) VALUES
+('AV-89211', 'USR-01', 'Nguyễn Văn An', '0909123456', '72 Lê Thánh Tôn, Bến Nghé, Quận 1, TP.HCM', '2026-10-23 16:20:00', 'shipping', 'vietqr', 'paid', 20000, 25000, 0, NULL, 'CHAOBANMOI', 166000, 'Bánh tráng cuốn cho nhiều sốt bơ nhé quán ơi, cay vừa thôi ạ!'),
+('AV-77420', 'USR-01', 'Nguyễn Văn An', '0909123456', '72 Lê Thánh Tôn, Bến Nghé, Quận 1, TP.HCM', '2026-10-21 18:30:00', 'completed', 'momo', 'paid', 20000, 20000, 0, NULL, 'FREESHIP', 100000, 'Giao giờ hành chính, đồ ăn nóng giòn rất ưng ý!'),
+('AV-65103', 'USR-02', 'Lê Minh Anh', '0903112233', '123 Sư Vạn Hạnh, P.12, Quận 10, TP.HCM', '2026-10-23 14:15:00', 'shipping', 'cod', 'unpaid', 15000, 0, 0, NULL, NULL, 116000, 'Đem theo tiền thừa 500k giúp mình nhé shipper.'),
+('AV-51299', 'USR-03', 'Hoàng Thị Thảo', '0934556677', '88 Nguyễn Đình Chiểu, Đa Kao, Quận 1, TP.HCM', '2026-10-22 19:30:00', 'completed', 'vietqr', 'paid', 20000, 35000, 0, NULL, 'BANHTRANG15', 183000, 'Đã nhận đồ ăn nóng giòn rất ưng ý!'),
+('AV-41002', 'USR-04', 'Phạm Đức Dũng', '0977889900', 'Kí túc xá Khu B ĐHQG TP.HCM, Dĩ An, Bình Dương', '2026-10-21 11:10:00', 'cancelled', 'cod', 'unpaid', 30000, 0, 0, NULL, NULL, 99000, 'Khách đổi ý đi ăn cơm trưa cùng bạn nên hủy đơn.'),
+('AV-26404', 'USR-03', 'Hoàng Thị Thảo', '0934556677', '88 Nguyễn Đình Chiểu, Đa Kao, Quận 1, TP.HCM', '2026-12-03 20:30:00', 'completed', 'vietqr', 'paid', 0, 0, 0, NULL, NULL, 816000, 'Đặt tiệc nhóm cuối tuần tại văn phòng.'),
+('AV-26403', 'USR-07', 'minhzz0201', '0912020101', '123 Cách Mạng Tháng 8, P.7, Q.3, TP.HCM', '2026-12-01 19:50:00', 'completed', 'vietqr', 'paid', 0, 30000, 0, NULL, 'NOEL1X-001', 1136000, 'Đặt tiệc đầu tháng 12, giao đúng giờ giúp mình nhé.'),
+('AV-26402', 'USR-02', 'Lê Minh Anh', '0903112233', '123 Sư Vạn Hạnh, P.12, Quận 10, TP.HCM', '2026-11-25 15:10:00', 'completed', 'momo', 'paid', 0, 0, 0, NULL, NULL, 1824000, 'Liên hoan CLB sinh viên cuối tháng 11.'),
+('AV-26401', 'USR-05', 'Trần Văn Hoàng', '0988776655', '45 Lê Duẩn, P. Bến Nghé, Quận 1, TP.HCM', '2026-11-11 18:40:00', 'completed', 'vietqr', 'paid', 0, 50000, 0, NULL, 'ANVAT50', 2001000, 'Tiệc công ty team Engineering.'),
+('AV-26304', 'USR-03', 'Hoàng Thị Thảo', '0934556677', '88 Nguyễn Đình Chiểu, Đa Kao, Quận 1, TP.HCM', '2026-09-24 19:20:00', 'completed', 'vietqr', 'paid', 0, 0, 0, NULL, NULL, 954000, 'Đơn nhóm chiều thứ 5.'),
+('AV-26303', 'USR-07', 'minhzz0201', '0912020101', '123 Cách Mạng Tháng 8, P.7, Q.3, TP.HCM', '2026-09-05 17:30:00', 'completed', 'cod', 'paid', 0, 0, 0, NULL, NULL, 1151000, 'Tụ tập đầu năm học mới.'),
+('AV-26302', 'USR-02', 'Lê Minh Anh', '0903112233', '123 Sư Vạn Hạnh, P.12, Quận 10, TP.HCM', '2026-08-19 14:45:00', 'completed', 'momo', 'paid', 0, 0, 0, NULL, NULL, 1285000, 'Đơn cày phim cuối tuần.'),
+('AV-26301', 'USR-05', 'Trần Văn Hoàng', '0988776655', '45 Lê Duẩn, P. Bến Nghé, Quận 1, TP.HCM', '2026-07-12 16:05:00', 'completed', 'vietqr', 'paid', 0, 50000, 0, NULL, 'ANVAT50', 1277000, 'Giao giờ nghỉ chiều công ty.'),
+('AV-26204', 'USR-03', 'Hoàng Thị Thảo', '0934556677', '88 Nguyễn Đình Chiểu, Đa Kao, Quận 1, TP.HCM', '2026-06-22 20:00:00', 'completed', 'vietqr', 'paid', 0, 0, 0, NULL, NULL, 1113000, 'Đặt đồ ăn đêm mùa hè.'),
+('AV-26203', 'USR-06', 'Lộc (Khách vãng lai)', '0905181124', '24 Nguyễn Văn Quá, Q.12, TP.HCM', '2026-06-01 18:10:00', 'completed', 'vietqr', 'paid', 0, 0, 0, NULL, NULL, 1089000, 'Tiệc 1/6 cho mấy đứa em ở nhà.'),
+('AV-26202', 'USR-02', 'Lê Minh Anh', '0903112233', '123 Sư Vạn Hạnh, P.12, Quận 10, TP.HCM', '2026-05-10 13:50:00', 'completed', 'momo', 'paid', 0, 0, 0, NULL, NULL, 1218000, 'Trưa nắng gọi trà sữa và bánh tráng cho cả phòng.'),
+('AV-26201', 'USR-05', 'Trần Văn Hoàng', '0988776655', '45 Lê Duẩn, P. Bến Nghé, Quận 1, TP.HCM', '2026-04-15 15:20:00', 'completed', 'vietqr', 'paid', 0, 50000, 0, NULL, 'ANVAT50', 1195000, 'Giải nhiệt mùa hè cho team.'),
+('AV-26104', 'USR-07', 'minhzz0201', '0912020101', '123 Cách Mạng Tháng 8, P.7, Q.3, TP.HCM', '2026-03-25 20:10:00', 'completed', 'cod', 'paid', 0, 0, 0, NULL, NULL, 913000, 'Đặt tối cùng bạn bè.'),
+('AV-26103', 'USR-03', 'Hoàng Thị Thảo', '0934556677', '88 Nguyễn Đình Chiểu, Đa Kao, Quận 1, TP.HCM', '2026-03-08 16:40:00', 'completed', 'vietqr', 'paid', 0, 0, 0, NULL, NULL, 806000, 'Tiệc 8/3 cho các chị em văn phòng.'),
+('AV-26102', 'USR-02', 'Lê Minh Anh', '0903112233', '123 Sư Vạn Hạnh, P.12, Quận 10, TP.HCM', '2026-02-14 19:15:00', 'completed', 'momo', 'paid', 0, 0, 0, NULL, NULL, 1159000, 'Đặt cho hội bạn FA tối 14/2.'),
+('AV-26101', 'USR-05', 'Trần Văn Hoàng', '0988776655', '45 Lê Duẩn, P. Bến Nghé, Quận 1, TP.HCM', '2026-01-18 14:30:00', 'completed', 'vietqr', 'paid', 0, 50000, 0, NULL, 'ANVAT50', 1221000, 'Liên hoan tất niên văn phòng đầu năm.'),
+('AV-25401', 'USR-05', 'Trần Văn Hoàng', '0988776655', '45 Lê Duẩn, P. Bến Nghé, Quận 1, TP.HCM', '2025-11-28 19:45:00', 'completed', 'vietqr', 'paid', 0, 0, 0, NULL, NULL, 1644000, 'Tiệc cuối năm 2025.'),
+('AV-25301', 'USR-03', 'Hoàng Thị Thảo', '0934556677', '88 Nguyễn Đình Chiểu, Đa Kao, Quận 1, TP.HCM', '2025-08-10 18:15:00', 'completed', 'momo', 'paid', 0, 0, 0, NULL, NULL, 1121000, 'Đặt cho văn phòng Q1.'),
+('AV-25201', 'USR-02', 'Lê Minh Anh', '0903112233', '123 Sư Vạn Hạnh, P.12, Quận 10, TP.HCM', '2025-05-18 16:30:00', 'completed', 'vietqr', 'paid', 0, 0, 0, NULL, NULL, 1101000, 'Họp nhóm đồ án năm 2025.'),
+('AV-25101', 'USR-07', 'minhzz0201', '0912020101', '123 Cách Mạng Tháng 8, P.7, Q.3, TP.HCM', '2025-02-20 15:00:00', 'completed', 'cod', 'paid', 0, 0, 0, NULL, NULL, 1067000, 'Khai xuân đầu năm 2025.'),
+('AV-25302', 'USR-01', 'Nguyễn Văn An', '0909123456', '72 Lê Thánh Tôn, Bến Nghé, Quận 1, TP.HCM', '2025-10-12 17:40:00', 'completed', 'vietqr', 'paid', 0, 0, 0, NULL, NULL, 380000, 'Đặt ăn vặt buổi chiều tháng 10/2025.'),
+('AV-25202', 'USR-03', 'Hoàng Thị Thảo', '0934556677', '88 Nguyễn Đình Chiểu, Đa Kao, Quận 1, TP.HCM', '2025-06-14 19:20:00', 'completed', 'momo', 'paid', 0, 0, 0, NULL, NULL, 419000, 'Đơn đồ chiên nhóm bạn.'),
+('AV-25102', 'USR-02', 'Lê Minh Anh', '0903112233', '123 Sư Vạn Hạnh, P.12, Quận 10, TP.HCM', '2025-03-19 15:10:00', 'completed', 'vietqr', 'paid', 0, 0, 0, NULL, NULL, 457000, 'Tiệc nhỏ tháng 3/2025.'),
+('AV-24402', 'USR-05', 'Trần Văn Hoàng', '0988776655', '45 Lê Duẩn, P. Bến Nghé, Quận 1, TP.HCM', '2024-12-20 19:30:00', 'completed', 'vietqr', 'paid', 0, 0, 0, NULL, NULL, 1095000, 'Tiệc Noel 2024.'),
+('AV-24401', 'USR-03', 'Hoàng Thị Thảo', '0934556677', '88 Nguyễn Đình Chiểu, Đa Kao, Quận 1, TP.HCM', '2024-10-15 16:00:00', 'completed', 'momo', 'paid', 0, 0, 0, NULL, NULL, 705000, 'Tụ tập tháng 10/2024.'),
+('AV-24302', 'USR-02', 'Lê Minh Anh', '0903112233', '123 Sư Vạn Hạnh, P.12, Quận 10, TP.HCM', '2024-09-08 18:10:00', 'completed', 'vietqr', 'paid', 0, 0, 0, NULL, NULL, 678000, 'Đặt đồ ăn nhóm 2024.'),
+('AV-24301', 'USR-01', 'Nguyễn Văn An', '0909123456', '72 Lê Thánh Tôn, Bến Nghé, Quận 1, TP.HCM', '2024-07-22 14:50:00', 'completed', 'cod', 'paid', 0, 0, 0, NULL, NULL, 513000, 'Đặt chiều tháng 7/2024.'),
+('AV-24202', 'USR-07', 'minhzz0201', '0912020101', '123 Cách Mạng Tháng 8, P.7, Q.3, TP.HCM', '2024-06-11 20:00:00', 'completed', 'momo', 'paid', 0, 0, 0, NULL, NULL, 595000, 'Ăn đêm tháng 6/2024.'),
+('AV-24201', 'USR-05', 'Trần Văn Hoàng', '0988776655', '45 Lê Duẩn, P. Bến Nghé, Quận 1, TP.HCM', '2024-04-18 15:30:00', 'completed', 'vietqr', 'paid', 0, 0, 0, NULL, NULL, 728000, 'Liên hoan tháng 4/2024.'),
+('AV-24102', 'USR-03', 'Hoàng Thị Thảo', '0934556677', '88 Nguyễn Đình Chiểu, Đa Kao, Quận 1, TP.HCM', '2024-03-05 17:15:00', 'completed', 'vietqr', 'paid', 0, 0, 0, NULL, NULL, 620000, 'Tiệc 8/3 sớm năm 2024.'),
+('AV-24101', 'USR-02', 'Lê Minh Anh', '0903112233', '123 Sư Vạn Hạnh, P.12, Quận 10, TP.HCM', '2024-01-24 14:20:00', 'completed', 'cod', 'paid', 0, 0, 0, NULL, NULL, 440000, 'Đơn đầu năm 2024.');
 
--- 6. SEED CHI TIẾT ĐƠN HÀNG
-INSERT INTO `order_items` (`order_id`, `product_id`, `product_name`, `price`, `quantity`, `spice_level`, `subtotal`) VALUES
-('AV-89211', 'BT-01', 'Bánh Tráng Cuốn Sốt Bơ Trứng Muối', 32000, 2, 'Cay vừa', 64000),
-('AV-89211', 'AV-01', 'Chân Gà Rút Xương Sốt Thái Chua Cay Tê Tái', 69000, 1, 'Cay vừa', 69000),
-('AV-89211', 'TS-01', 'Trà Mãng Cầu Đậm Vị Nhiệt Đới (Size L)', 35000, 1, 'Không cay', 35000),
-('AV-77420', 'CB-01', 'Combo Cày Phim Cuối Tuần (Dành cho 2 - 3 người)', 135000, 1, 'Cay vừa', 135000),
-('AV-77420', 'DC-01', 'Cá Viên Chiên Mắm Tỏi Ớt Thập Cẩm (Set Lớn)', 65000, 1, 'Cay tê tái', 65000),
-('AV-65103', 'BT-02', 'Bánh Tráng Trộn Sa Tế Khô Bò Cháy Tỏi', 28000, 2, 'Cay tê tái', 56000),
-('AV-65103', 'DC-02', 'Khoai Tây Lắc Phô Mai Lốc Xoáy Khổng Lồ', 30000, 1, 'Không cay', 30000);
+INSERT INTO `order_items` (`order_id`, `product_id`, `product_name`, `price`, `cost_price`, `quantity`, `spice_level`, `image_url`, `subtotal`) VALUES
+('AV-89211', 'BT-01', 'Bánh Tráng Cuốn Sốt Bơ Trứng Muối', 32000, 17000, 2, 'Cay vừa', '/images/products/banh_trang_cuon.jpg', 64000),
+('AV-89211', 'AV-01', 'Chân Gà Rút Xương Sốt Thái Chua Cay Tê Tái', 69000, 39000, 1, 'Cay vừa', '/images/products/chan_ga_sot_thai.jpg', 69000),
+('AV-89211', 'TS-02', 'Trà Sữa Trân Châu Hoàng Kim Đường Đen', 38000, 17500, 1, '50% Đá, 70% Ngọt', '/images/products/tra_sua_tran_chau.jpg', 38000),
+('AV-77420', 'DC-01', 'Cá Viên Chiên Mắm Tỏi Ớt Thập Cẩm (Set Lớn)', 65000, 36000, 1, 'Cay vừa', '/images/products/ca_vien_chien.jpg', 65000),
+('AV-77420', 'CH-01', 'Chè Khúc Bạch Hạnh Nhân Thanh Mát', 35000, 18000, 1, 'Đá để riêng, Ít ngọt', '/images/products/che_khuc_bach.jpg', 35000),
+('AV-65103', 'BT-02', 'Bánh Tráng Trộn Sa Tế Khô Bò Cháy Tỏi', 28000, 15000, 2, 'Cay tê tái', '/images/products/banh_trang_tron.jpg', 56000),
+('AV-65103', 'DC-03', 'Nem Chua Rán Phố Cổ Hà Nội Giòn Cay (6 Chiếc)', 45000, 24000, 1, 'Cay vừa', '/images/products/nem_chua_ran.jpg', 45000),
+('AV-51299', 'DC-01', 'Cá Viên Chiên Mắm Tỏi Ớt Thập Cẩm (Set Lớn)', 65000, 36000, 1, 'Cay vừa', '/images/products/ca_vien_chien.jpg', 65000),
+('AV-51299', 'AV-02', 'Khô Bò Miếng Mềm Cay Lá Chanh Hũ 250g', 95000, 56000, 1, 'Cay vừa', '/images/products/kho_bo.jpg', 95000),
+('AV-51299', 'TS-02', 'Trà Sữa Trân Châu Hoàng Kim Đường Đen', 38000, 17500, 1, '100% Đá, 70% Ngọt', '/images/products/tra_sua_tran_chau.jpg', 38000),
+('AV-41002', 'AV-01', 'Chân Gà Rút Xương Sốt Thái Chua Cay Tê Tái', 69000, 39000, 1, 'Cay tê tái', '/images/products/chan_ga_sot_thai.jpg', 69000),
+('AV-26404', 'CH-01', 'Chè Khúc Bạch Hạnh Nhân Thanh Mát', 35000, 18000, 7, 'Đá để riêng, Ít ngọt', '/images/products/che_khuc_bach.jpg', 245000),
+('AV-26404', 'TS-03', 'Milo Dầm Trân Châu Kem Cheese Ngập Topping', 36000, 18000, 6, '50% Đá, 70% Ngọt', '/images/products/milo_dam.jpg', 216000),
+('AV-26404', 'DC-04', 'Phô Mai Que Kéo Sợi Hoàng Kim (4 Chiếc)', 36000, 19000, 5, 'Tiêu chuẩn (Không cay)', '/images/products/pho_mai_que.jpg', 180000),
+('AV-26404', 'BT-03', 'Bánh Tráng Phơi Sương Chấm Sốt Me Bơ', 35000, 18500, 5, 'Cay nhẹ', '/images/products/banh_trang_phoi_suong.jpg', 175000),
+('AV-26403', 'TS-02', 'Trà Sữa Trân Châu Hoàng Kim Đường Đen', 38000, 17500, 9, '50% Đá, 70% Ngọt', '/images/products/tra_sua_tran_chau.jpg', 342000),
+('AV-26403', 'AV-03', 'Khô Gà Lá Chanh Cay Giòn Cay Hũ 300g', 55000, 30000, 6, 'Cay vừa', '/images/products/kho_ga.jpg', 330000),
+('AV-26403', 'DC-03', 'Nem Chua Rán Phố Cổ Hà Nội Giòn Cay (6 Chiếc)', 45000, 24000, 6, 'Cay vừa', '/images/products/nem_chua_ran.jpg', 270000),
+('AV-26403', 'BT-02', 'Bánh Tráng Trộn Sa Tế Khô Bò Cháy Tỏi', 28000, 15000, 8, 'Cay vừa', '/images/products/banh_trang_tron.jpg', 224000),
+('AV-26402', 'DC-01', 'Cá Viên Chiên Mắm Tỏi Ớt Thập Cẩm (Set Lớn)', 65000, 36000, 8, 'Cay vừa', '/images/products/ca_vien_chien.jpg', 520000),
+('AV-26402', 'AV-02', 'Khô Bò Miếng Mềm Cay Lá Chanh Hũ 250g', 95000, 56000, 6, 'Cay vừa', '/images/products/kho_bo.jpg', 570000),
+('AV-26402', 'BT-01', 'Bánh Tráng Cuốn Sốt Bơ Trứng Muối', 32000, 17000, 12, 'Cay vừa', '/images/products/banh_trang_cuon.jpg', 384000),
+('AV-26402', 'TS-01', 'Trà Mãng Cầu Đậm Vị Nhiệt Đới (Size L)', 35000, 16000, 10, '50% Đá, 70% Ngọt', '/images/products/tra_mang_cau.jpg', 350000),
+('AV-26401', 'CB-01', 'Combo Cày Phim Cuối Tuần (Dành cho 2 - 3 người)', 135000, 74000, 6, 'Cay vừa', '/images/products/combo_cay_phim.jpg', 810000),
+('AV-26401', 'CB-02', 'Combo Siêu Cay Thách Thức Vị Giác (Ăn vặt cay)', 155000, 88000, 4, 'Cay tê tái', '/images/products/combo_sieu_cay.jpg', 620000),
+('AV-26401', 'AV-01', 'Chân Gà Rút Xương Sốt Thái Chua Cay Tê Tái', 69000, 39000, 9, 'Cay tê tái', '/images/products/chan_ga_sot_thai.jpg', 621000),
+('AV-26304', 'BT-02', 'Bánh Tráng Trộn Sa Tế Khô Bò Cháy Tỏi', 28000, 15000, 8, 'Cay vừa', '/images/products/banh_trang_tron.jpg', 224000),
+('AV-26304', 'BT-03', 'Bánh Tráng Phơi Sương Chấm Sốt Me Bơ', 35000, 18500, 6, 'Cay nhẹ', '/images/products/banh_trang_phoi_suong.jpg', 210000),
+('AV-26304', 'CH-01', 'Chè Khúc Bạch Hạnh Nhân Thanh Mát', 35000, 18000, 5, 'Ăn kèm đá chung, Ngọt vừa phải', '/images/products/che_khuc_bach.jpg', 175000),
+('AV-26304', 'TS-03', 'Milo Dầm Trân Châu Kem Cheese Ngập Topping', 36000, 18000, 5, '50% Đá, 70% Ngọt', '/images/products/milo_dam.jpg', 180000),
+('AV-26304', 'AV-03', 'Khô Gà Lá Chanh Cay Giòn Cay Hũ 300g', 55000, 30000, 3, 'Cay vừa', '/images/products/kho_ga.jpg', 165000),
+('AV-26303', 'AV-02', 'Khô Bò Miếng Mềm Cay Lá Chanh Hũ 250g', 95000, 56000, 5, 'Cay vừa', '/images/products/kho_bo.jpg', 475000),
+('AV-26303', 'DC-03', 'Nem Chua Rán Phố Cổ Hà Nội Giòn Cay (6 Chiếc)', 45000, 24000, 6, 'Cay vừa', '/images/products/nem_chua_ran.jpg', 270000),
+('AV-26303', 'TS-02', 'Trà Sữa Trân Châu Hoàng Kim Đường Đen', 38000, 17500, 7, '50% Đá, 70% Ngọt', '/images/products/tra_sua_tran_chau.jpg', 266000),
+('AV-26303', 'AV-04', 'Bắp Rang Lắc Phô Mai Trứng Muối Cay Ngọt', 28000, 15000, 5, 'Cay nhẹ', '/images/products/bap_rang_bo.jpg', 140000),
+('AV-26302', 'CB-01', 'Combo Cày Phim Cuối Tuần (Dành cho 2 - 3 người)', 135000, 74000, 4, 'Cay vừa', '/images/products/combo_cay_phim.jpg', 540000),
+('AV-26302', 'CB-02', 'Combo Siêu Cay Thách Thức Vị Giác (Ăn vặt cay)', 155000, 88000, 3, 'Cay tê tái', '/images/products/combo_sieu_cay.jpg', 465000),
+('AV-26302', 'TS-01', 'Trà Mãng Cầu Đậm Vị Nhiệt Đới (Size L)', 35000, 16000, 8, '50% Đá, 70% Ngọt', '/images/products/tra_mang_cau.jpg', 280000),
+('AV-26301', 'AV-01', 'Chân Gà Rút Xương Sốt Thái Chua Cay Tê Tái', 69000, 39000, 8, 'Cay tê tái', '/images/products/chan_ga_sot_thai.jpg', 552000),
+('AV-26301', 'DC-01', 'Cá Viên Chiên Mắm Tỏi Ớt Thập Cẩm (Set Lớn)', 65000, 36000, 7, 'Cay vừa', '/images/products/ca_vien_chien.jpg', 455000),
+('AV-26301', 'BT-01', 'Bánh Tráng Cuốn Sốt Bơ Trứng Muối', 32000, 17000, 10, 'Cay vừa', '/images/products/banh_trang_cuon.jpg', 320000),
+('AV-26204', 'AV-02', 'Khô Bò Miếng Mềm Cay Lá Chanh Hũ 250g', 95000, 56000, 4, 'Cay vừa', '/images/products/kho_bo.jpg', 380000),
+('AV-26204', 'AV-03', 'Khô Gà Lá Chanh Cay Giòn Cay Hũ 300g', 55000, 30000, 5, 'Cay vừa', '/images/products/kho_ga.jpg', 275000),
+('AV-26204', 'BT-02', 'Bánh Tráng Trộn Sa Tế Khô Bò Cháy Tỏi', 28000, 15000, 6, 'Cay vừa', '/images/products/banh_trang_tron.jpg', 168000),
+('AV-26204', 'CB-02', 'Combo Siêu Cay Thách Thức Vị Giác (Ăn vặt cay)', 155000, 88000, 1, 'Cay tê tái', '/images/products/combo_sieu_cay.jpg', 155000),
+('AV-26204', 'DC-03', 'Nem Chua Rán Phố Cổ Hà Nội Giòn Cay (6 Chiếc)', 45000, 24000, 3, 'Cay vừa', '/images/products/nem_chua_ran.jpg', 135000),
+('AV-26203', 'DC-01', 'Cá Viên Chiên Mắm Tỏi Ớt Thập Cẩm (Set Lớn)', 65000, 36000, 5, 'Cay vừa', '/images/products/ca_vien_chien.jpg', 325000),
+('AV-26203', 'AV-01', 'Chân Gà Rút Xương Sốt Thái Chua Cay Tê Tái', 69000, 39000, 6, 'Cay vừa', '/images/products/chan_ga_sot_thai.jpg', 414000),
+('AV-26203', 'DC-02', 'Khoai Tây Lốc Xoáy Lắc Phô Mai Trứng Muối', 25000, 13000, 8, 'Không cay', '/images/products/khoai_tay_loc_xoay.jpg', 200000),
+('AV-26203', 'BT-04', 'Bánh Tráng Nướng Mắm Ruốc Đà Lạt', 25000, 13000, 6, 'Cay vừa', '/images/products/banh_trang_nuong.jpg', 150000),
+('AV-26202', 'TS-02', 'Trà Sữa Trân Châu Hoàng Kim Đường Đen', 38000, 17500, 11, '50% Đá, 70% Ngọt', '/images/products/tra_sua_tran_chau.jpg', 418000),
+('AV-26202', 'TS-03', 'Milo Dầm Trân Châu Kem Cheese Ngập Topping', 36000, 18000, 8, '50% Đá, 70% Ngọt', '/images/products/milo_dam.jpg', 288000),
+('AV-26202', 'CH-02', 'Chè Dừa Dầm Hải Phòng Thạch Cốt Dừa', 32000, 16500, 7, 'Đá để riêng, Ít ngọt', '/images/products/che_dua_dam.jpg', 224000),
+('AV-26202', 'BT-01', 'Bánh Tráng Cuốn Sốt Bơ Trứng Muối', 32000, 17000, 9, 'Cay vừa', '/images/products/banh_trang_cuon.jpg', 288000),
+('AV-26201', 'TS-01', 'Trà Mãng Cầu Đậm Vị Nhiệt Đới (Size L)', 35000, 16000, 14, '50% Đá, 70% Ngọt', '/images/products/tra_mang_cau.jpg', 490000),
+('AV-26201', 'CH-01', 'Chè Khúc Bạch Hạnh Nhân Thanh Mát', 35000, 18000, 10, 'Ăn kèm đá chung, Ngọt vừa phải', '/images/products/che_khuc_bach.jpg', 350000),
+('AV-26201', 'CB-01', 'Combo Cày Phim Cuối Tuần (Dành cho 2 - 3 người)', 135000, 74000, 3, 'Cay vừa', '/images/products/combo_cay_phim.jpg', 405000),
+('AV-26104', 'CB-02', 'Combo Siêu Cay Thách Thức Vị Giác (Ăn vặt cay)', 155000, 88000, 2, 'Cay tê tái', '/images/products/combo_sieu_cay.jpg', 310000),
+('AV-26104', 'BT-03', 'Bánh Tráng Phơi Sương Chấm Sốt Me Bơ', 35000, 18500, 5, 'Cay nhẹ', '/images/products/banh_trang_phoi_suong.jpg', 175000),
+('AV-26104', 'DC-04', 'Phô Mai Que Kéo Sợi Hoàng Kim (4 Chiếc)', 36000, 19000, 4, 'Tiêu chuẩn (Không cay)', '/images/products/pho_mai_que.jpg', 144000),
+('AV-26104', 'CH-01', 'Chè Khúc Bạch Hạnh Nhân Thanh Mát', 35000, 18000, 4, 'Ăn kèm đá chung, Ngọt vừa phải', '/images/products/che_khuc_bach.jpg', 140000),
+('AV-26104', 'TS-03', 'Milo Dầm Trân Châu Kem Cheese Ngập Topping', 36000, 18000, 4, '50% Đá, 70% Ngọt', '/images/products/milo_dam.jpg', 144000),
+('AV-26103', 'BT-02', 'Bánh Tráng Trộn Sa Tế Khô Bò Cháy Tỏi', 28000, 15000, 7, 'Cay vừa', '/images/products/banh_trang_tron.jpg', 196000),
+('AV-26103', 'AV-03', 'Khô Gà Lá Chanh Cay Giòn Cay Hũ 300g', 55000, 30000, 4, 'Cay vừa', '/images/products/kho_ga.jpg', 220000),
+('AV-26103', 'DC-03', 'Nem Chua Rán Phố Cổ Hà Nội Giòn Cay (6 Chiếc)', 45000, 24000, 4, 'Cay vừa', '/images/products/nem_chua_ran.jpg', 180000),
+('AV-26103', 'TS-01', 'Trà Mãng Cầu Đậm Vị Nhiệt Đới (Size L)', 35000, 16000, 6, '50% Đá, 70% Ngọt', '/images/products/tra_mang_cau.jpg', 210000),
+('AV-26102', 'DC-01', 'Cá Viên Chiên Mắm Tỏi Ớt Thập Cẩm (Set Lớn)', 65000, 36000, 6, 'Cay vừa', '/images/products/ca_vien_chien.jpg', 390000),
+('AV-26102', 'AV-01', 'Chân Gà Rút Xương Sốt Thái Chua Cay Tê Tái', 69000, 39000, 5, 'Cay tê tái', '/images/products/chan_ga_sot_thai.jpg', 345000),
+('AV-26102', 'TS-02', 'Trà Sữa Trân Châu Hoàng Kim Đường Đen', 38000, 17500, 8, '50% Đá, 70% Ngọt', '/images/products/tra_sua_tran_chau.jpg', 304000),
+('AV-26102', 'CH-03', 'Set Bánh Flan Cốt Dừa Sữa Tươi (3 Chiếc)', 30000, 15000, 4, 'Cốt dừa & Cà phê phin, Ngọt vừa phải', '/images/products/banh_flan.jpg', 120000),
+('AV-26101', 'CB-01', 'Combo Cày Phim Cuối Tuần (Dành cho 2 - 3 người)', 135000, 74000, 4, 'Cay vừa', '/images/products/combo_cay_phim.jpg', 540000),
+('AV-26101', 'AV-02', 'Khô Bò Miếng Mềm Cay Lá Chanh Hũ 250g', 95000, 56000, 5, 'Cay vừa', '/images/products/kho_bo.jpg', 475000),
+('AV-26101', 'BT-01', 'Bánh Tráng Cuốn Sốt Bơ Trứng Muối', 32000, 17000, 8, 'Cay vừa', '/images/products/banh_trang_cuon.jpg', 256000),
+('AV-25401', 'CB-01', 'Combo Cày Phim Cuối Tuần (Dành cho 2 - 3 người)', 135000, 74000, 4, 'Cay vừa', '/images/products/combo_cay_phim.jpg', 540000),
+('AV-25401', 'CB-02', 'Combo Siêu Cay Thách Thức Vị Giác (Ăn vặt cay)', 155000, 88000, 3, 'Cay tê tái', '/images/products/combo_sieu_cay.jpg', 465000),
+('AV-25401', 'AV-01', 'Chân Gà Rút Xương Sốt Thái Chua Cay Tê Tái', 69000, 39000, 6, 'Cay tê tái', '/images/products/chan_ga_sot_thai.jpg', 414000),
+('AV-25401', 'DC-03', 'Nem Chua Rán Phố Cổ Hà Nội Giòn Cay (6 Chiếc)', 45000, 24000, 5, 'Cay vừa', '/images/products/nem_chua_ran.jpg', 225000),
+('AV-25301', 'AV-02', 'Khô Bò Miếng Mềm Cay Lá Chanh Hũ 250g', 95000, 56000, 4, 'Cay vừa', '/images/products/kho_bo.jpg', 380000),
+('AV-25301', 'DC-01', 'Cá Viên Chiên Mắm Tỏi Ớt Thập Cẩm (Set Lớn)', 65000, 36000, 5, 'Cay vừa', '/images/products/ca_vien_chien.jpg', 325000),
+('AV-25301', 'BT-02', 'Bánh Tráng Trộn Sa Tế Khô Bò Cháy Tỏi', 28000, 15000, 7, 'Cay vừa', '/images/products/banh_trang_tron.jpg', 196000),
+('AV-25301', 'AV-03', 'Khô Gà Lá Chanh Cay Giòn Cay Hũ 300g', 55000, 30000, 4, 'Cay vừa', '/images/products/kho_ga.jpg', 220000),
+('AV-25201', 'TS-01', 'Trà Mãng Cầu Đậm Vị Nhiệt Đới (Size L)', 35000, 16000, 8, '50% Đá, 70% Ngọt', '/images/products/tra_mang_cau.jpg', 280000),
+('AV-25201', 'TS-02', 'Trà Sữa Trân Châu Hoàng Kim Đường Đen', 38000, 17500, 7, '50% Đá, 70% Ngọt', '/images/products/tra_sua_tran_chau.jpg', 266000),
+('AV-25201', 'CH-01', 'Chè Khúc Bạch Hạnh Nhân Thanh Mát', 35000, 18000, 6, 'Ăn kèm đá chung, Ngọt vừa phải', '/images/products/che_khuc_bach.jpg', 210000),
+('AV-25201', 'AV-01', 'Chân Gà Rút Xương Sốt Thái Chua Cay Tê Tái', 69000, 39000, 5, 'Cay vừa', '/images/products/chan_ga_sot_thai.jpg', 345000),
+('AV-25101', 'CB-01', 'Combo Cày Phim Cuối Tuần (Dành cho 2 - 3 người)', 135000, 74000, 3, 'Cay vừa', '/images/products/combo_cay_phim.jpg', 405000),
+('AV-25101', 'BT-01', 'Bánh Tráng Cuốn Sốt Bơ Trứng Muối', 32000, 17000, 6, 'Cay vừa', '/images/products/banh_trang_cuon.jpg', 192000),
+('AV-25101', 'TS-01', 'Trà Mãng Cầu Đậm Vị Nhiệt Đới (Size L)', 35000, 16000, 6, '50% Đá, 70% Ngọt', '/images/products/tra_mang_cau.jpg', 210000),
+('AV-25101', 'DC-01', 'Cá Viên Chiên Mắm Tỏi Ớt Thập Cẩm (Set Lớn)', 65000, 36000, 4, 'Cay vừa', '/images/products/ca_vien_chien.jpg', 260000),
+('AV-25302', 'BT-03', 'Bánh Tráng Phơi Sương Chấm Sốt Me Bơ', 35000, 18500, 4, 'Cay nhẹ', '/images/products/banh_trang_phoi_suong.jpg', 140000),
+('AV-25302', 'CH-02', 'Chè Dừa Dầm Hải Phòng Thạch Cốt Dừa', 32000, 16500, 3, 'Đá để riêng, Ít ngọt', '/images/products/che_dua_dam.jpg', 96000),
+('AV-25302', 'TS-03', 'Milo Dầm Trân Châu Kem Cheese Ngập Topping', 36000, 18000, 4, '50% Đá, 70% Ngọt', '/images/products/milo_dam.jpg', 144000),
+('AV-25202', 'DC-02', 'Khoai Tây Lắc Phô Mai Lốc Xoáy Khổng Lồ', 25000, 13000, 6, 'Không cay', '/images/products/khoai_tay_loc_xoay.jpg', 150000),
+('AV-25202', 'DC-04', 'Phô Mai Que Kéo Sợi Hoàng Kim (4 Chiếc)', 36000, 19000, 4, 'Tiêu chuẩn (Không cay)', '/images/products/pho_mai_que.jpg', 144000),
+('AV-25202', 'BT-04', 'Bánh Tráng Nướng Mắm Ruốc Đà Lạt', 25000, 13000, 5, 'Cay vừa', '/images/products/banh_trang_nuong.jpg', 125000),
+('AV-25102', 'AV-03', 'Khô Gà Lá Chanh Cay Giòn Cay Hũ 300g', 55000, 30000, 3, 'Cay vừa', '/images/products/kho_ga.jpg', 165000),
+('AV-25102', 'BT-02', 'Bánh Tráng Trộn Sa Tế Khô Bò Cháy Tỏi', 28000, 15000, 5, 'Cay vừa', '/images/products/banh_trang_tron.jpg', 140000),
+('AV-25102', 'TS-02', 'Trà Sữa Trân Châu Hoàng Kim Đường Đen', 38000, 17500, 4, '50% Đá, 70% Ngọt', '/images/products/tra_sua_tran_chau.jpg', 152000),
+('AV-24402', 'CB-01', 'Combo Cày Phim Cuối Tuần (Dành cho 2 - 3 người)', 135000, 74000, 4, 'Cay vừa', '/images/products/combo_cay_phim.jpg', 540000),
+('AV-24402', 'AV-01', 'Chân Gà Rút Xương Sốt Thái Chua Cay Tê Tái', 69000, 39000, 5, 'Cay tê tái', '/images/products/chan_ga_sot_thai.jpg', 345000),
+('AV-24402', 'TS-01', 'Trà Mãng Cầu Đậm Vị Nhiệt Đới (Size L)', 35000, 16000, 6, '50% Đá, 70% Ngọt', '/images/products/tra_mang_cau.jpg', 210000),
+('AV-24401', 'DC-01', 'Cá Viên Chiên Mắm Tỏi Ớt Thập Cẩm (Set Lớn)', 65000, 36000, 4, 'Cay vừa', '/images/products/ca_vien_chien.jpg', 260000),
+('AV-24401', 'AV-02', 'Khô Bò Miếng Mềm Cay Lá Chanh Hũ 250g', 95000, 56000, 3, 'Cay vừa', '/images/products/kho_bo.jpg', 285000),
+('AV-24401', 'BT-01', 'Bánh Tráng Cuốn Sốt Bơ Trứng Muối', 32000, 17000, 5, 'Cay vừa', '/images/products/banh_trang_cuon.jpg', 160000),
+('AV-24302', 'CB-02', 'Combo Siêu Cay Thách Thức Vị Giác (Ăn vặt cay)', 155000, 88000, 2, 'Cay tê tái', '/images/products/combo_sieu_cay.jpg', 310000),
+('AV-24302', 'TS-02', 'Trà Sữa Trân Châu Hoàng Kim Đường Đen', 38000, 17500, 6, '50% Đá, 70% Ngọt', '/images/products/tra_sua_tran_chau.jpg', 228000),
+('AV-24302', 'CH-01', 'Chè Khúc Bạch Hạnh Nhân Thanh Mát', 35000, 18000, 4, 'Ăn kèm đá chung, Ngọt vừa phải', '/images/products/che_khuc_bach.jpg', 140000),
+('AV-24301', 'BT-02', 'Bánh Tráng Trộn Sa Tế Khô Bò Cháy Tỏi', 28000, 15000, 6, 'Cay vừa', '/images/products/banh_trang_tron.jpg', 168000),
+('AV-24301', 'DC-03', 'Nem Chua Rán Phố Cổ Hà Nội Giòn Cay (6 Chiếc)', 45000, 24000, 4, 'Cay vừa', '/images/products/nem_chua_ran.jpg', 180000),
+('AV-24301', 'AV-03', 'Khô Gà Lá Chanh Cay Giòn Cay Hũ 300g', 55000, 30000, 3, 'Cay vừa', '/images/products/kho_ga.jpg', 165000),
+('AV-24202', 'AV-01', 'Chân Gà Rút Xương Sốt Thái Chua Cay Tê Tái', 69000, 39000, 4, 'Cay vừa', '/images/products/chan_ga_sot_thai.jpg', 276000),
+('AV-24202', 'BT-03', 'Bánh Tráng Phơi Sương Chấm Sốt Me Bơ', 35000, 18500, 5, 'Cay nhẹ', '/images/products/banh_trang_phoi_suong.jpg', 175000),
+('AV-24202', 'TS-03', 'Milo Dầm Trân Châu Kem Cheese Ngập Topping', 36000, 18000, 4, '50% Đá, 70% Ngọt', '/images/products/milo_dam.jpg', 144000),
+('AV-24201', 'CB-01', 'Combo Cày Phim Cuối Tuần (Dành cho 2 - 3 người)', 135000, 74000, 3, 'Cay vừa', '/images/products/combo_cay_phim.jpg', 405000),
+('AV-24201', 'DC-01', 'Cá Viên Chiên Mắm Tỏi Ớt Thập Cẩm (Set Lớn)', 65000, 36000, 3, 'Cay vừa', '/images/products/ca_vien_chien.jpg', 195000),
+('AV-24201', 'CH-02', 'Chè Dừa Dầm Hải Phòng Thạch Cốt Dừa', 32000, 16500, 4, 'Đá để riêng, Ít ngọt', '/images/products/che_dua_dam.jpg', 128000),
+('AV-24102', 'AV-02', 'Khô Bò Miếng Mềm Cay Lá Chanh Hũ 250g', 95000, 56000, 3, 'Cay vừa', '/images/products/kho_bo.jpg', 285000),
+('AV-24102', 'BT-01', 'Bánh Tráng Cuốn Sốt Bơ Trứng Muối', 32000, 17000, 5, 'Cay vừa', '/images/products/banh_trang_cuon.jpg', 160000),
+('AV-24102', 'TS-01', 'Trà Mãng Cầu Đậm Vị Nhiệt Đới (Size L)', 35000, 16000, 5, '50% Đá, 70% Ngọt', '/images/products/tra_mang_cau.jpg', 175000),
+('AV-24101', 'DC-03', 'Nem Chua Rán Phố Cổ Hà Nội Giòn Cay (6 Chiếc)', 45000, 24000, 4, 'Cay vừa', '/images/products/nem_chua_ran.jpg', 180000),
+('AV-24101', 'BT-02', 'Bánh Tráng Trộn Sa Tế Khô Bò Cháy Tỏi', 28000, 15000, 5, 'Cay vừa', '/images/products/banh_trang_tron.jpg', 140000),
+('AV-24101', 'CH-03', 'Set Bánh Flan Cốt Dừa Sữa Tươi (3 Chiếc)', 30000, 15000, 4, 'Cốt dừa & Cà phê phin, Ngọt vừa phải', '/images/products/banh_flan.jpg', 120000);
 
--- 7. SEED ĐÁNH GIÁ (REVIEWS)
-INSERT INTO `reviews` (`product_id`, `user_id`, `user_name`, `rating`, `comment`, `spice_level`, `created_at`) VALUES
-('BT-01', 'USR-02', 'Thanh Thảo', 5, 'Bánh tráng cuốn bơ siêu béo ngậy, sốt trứng muối mặn ngọt vừa vặn lắm luôn. Giao tới vẫn còn dẻo quẹo 10/10!', 'Cay vừa', '2026-10-23 16:40:00'),
-('AV-01', 'USR-03', 'Minh Quang', 5, 'Chân gà rút xương sạch sẽ, nước sốt Thái chua ngọt cay tê đúng gu mình. Cóc non giòn tan ăn không bị ngấy.', 'Cay tê tái', '2026-10-22 17:15:00'),
-('DC-01', 'USR-01', 'Bảo Ngọc', 5, 'Set cá viên chiên mắm thơm nức mũi cả phòng trọ luôn á. Tóp mỡ giòn rụm với đậu bắp xào mắm xuất sắc!', 'Cay vừa', '2026-10-21 20:10:00');
+-- 6. SEED ĐÁNH GIÁ & NHẬT KÝ
+INSERT INTO `reviews` (`id`, `product_id`, `product_name`, `user_id`, `user_name`, `rating`, `comment`, `spice_level`, `created_at`) VALUES
+(1, 'BT-01', 'Bánh Tráng Cuốn Sốt Bơ Trứng Muối', NULL, 'Thanh Thảo', 5, 'Bánh tráng cuốn bơ siêu béo ngậy, sốt trứng muối mặn ngọt vừa vặn lắm luôn. Giao tới vẫn còn dẻo quẹo 10/10!', 'Cay vừa', '2026-10-23 16:40:00'),
+(2, 'AV-01', 'Chân Gà Rút Xương Sốt Thái Chua Cay Tê Tái', NULL, 'Minh Quang', 5, 'Chân gà rút xương sạch sẽ, nước sốt Thái chua ngọt cay tê đúng gu mình. Cóc non giòn tan ăn không bị ngấy.', 'Cay tê tái', '2026-10-22 16:40:00'),
+(3, 'DC-01', 'Cá Viên Chiên Mắm Tỏi Ớt Thập Cẩm (Set Lớn)', NULL, 'Bảo Ngọc', 5, 'Set cá viên chiên mắm thơm nức mũi cả phòng trọ luôn á. Tóp mỡ giòn rụm với đậu bắp xào mắm xuất sắc!', 'Cay vừa', '2026-10-21 16:40:00');
 
--- 8. SEED NHẬT KÝ HỆ THỐNG (AUDIT LOGS)
 INSERT INTO `audit_logs` (`user_email`, `action`, `detail`, `created_at`) VALUES
-('admin@anvatpro.vn', 'Duyệt đơn hàng', 'Chuyển đơn AV-77420 sang trạng thái Confirmed (Đã duyệt)', '2026-10-23 16:30:00'),
-('admin@anvatpro.vn', 'Cập nhật sản phẩm', 'Sửa giá khuyến mãi Bánh tráng cuốn bơ trứng muối từ 35.000đ xuống 32.000đ', '2026-10-23 15:10:00'),
-('stock@anvatpro.vn', 'Nhập kho nguyên liệu', 'Nhập 50kg Bánh tráng phơi sương từ NCC Tây Ninh', '2026-10-23 14:00:00'),
-('admin@anvatpro.vn', 'Phát hành Voucher', 'Tạo mã mới CHAOBANMOI giảm 25.000đ', '2026-10-23 11:20:00');
+('Admin (admin@anvatpro.vn)', 'Duyệt đơn hàng', 'Chuyển đơn AV-77420 sang trạng thái Confirmed (Đã duyệt)', '2026-10-23 16:30:00'),
+('Admin (admin@anvatpro.vn)', 'Cập nhật sản phẩm', 'Sửa giá khuyến mãi Bánh tráng cuốn bơ trứng muối từ 35.000đ xuống 32.000đ', '2026-10-23 15:10:00'),
+('Kho (stock@anvatpro.vn)', 'Nhập kho nguyên liệu', 'Nhập 50kg Bánh tráng phơi sương từ NCC Tây Ninh', '2026-10-23 14:00:00'),
+('Admin (admin@anvatpro.vn)', 'Phát hành Voucher', 'Tạo mã mới CHAOBANMOI giảm 25.000đ', '2026-10-23 11:20:00');
+
+-- 7. SEED HẠNG THÀNH VIÊN
+INSERT INTO `customer_ranks` (`rank_id`, `rank_name`, `min_spent`, `discount_percentage`, `perks_description`, `badge_color`) VALUES
+('Mới', 'Khách Mới', 0, 0, 'Tặng voucher CHAOBANMOI 25.000đ', '#64748b'),
+('Thành viên', 'Thành Viên', 100000, 2, 'Tích điểm đổi quà khi đánh giá đơn hàng', '#10b981'),
+('VIP', 'Thành Viên VIP', 200000, 5, 'Ưu tiên giao nhanh & voucher tri ân hàng tháng', '#f59e0b'),
+('Kim Cương', 'Kim Cương', 500000, 10, 'Đặc quyền Freeship & quà sinh nhật', '#8b5cf6');
+
+-- 8. SEED 3 LOẠI CHƯƠNG TRÌNH KHUYẾN MÃI (CTKM)
+INSERT INTO `product_promotions` (`id`, `name`, `type`, `start_date`, `end_date`, `discount_type`, `discount_value`, `status`, `banner_tag`, `description`, `badge_color`, `total_budget`, `used_budget`) VALUES
+('CTKM-SP-NOEL', 'Chương Trình Khuyến Mãi Noel 2026 - Giáng Sinh Rực Rỡ', 'product', '2026-12-01', '2026-12-25', 'percent', 20, 'active', '🎄 Ưu Đãi Noel Giáng Sinh 2026', 'Giảm trực tiếp 20% cho toàn bộ Combo Tiệc Noel và các món ăn vặt được yêu thích nhất từ 01/12/2026 đến 25/12/2026.', 'from-red-500 to-rose-600', 15000000, 4250000),
+('CTKM-SP-FLASH', 'Flash Sale Cuối Tuần - Đồ Chiên Giòn Rụm', 'product', '2026-12-05', '2026-12-07', 'percent', 15, 'upcoming', '⚡ Flash Sale Thứ 6 - CN', 'Ưu đãi 15% menu đồ chiên giòn phục vụ các bạn trẻ tụ tập cuối tuần cày phim.', 'from-amber-500 to-orange-600', 5000000, 0);
+INSERT INTO `product_promotion_items` (`promo_id`, `product_id`) VALUES
+('CTKM-SP-NOEL', 'CB-01'),
+('CTKM-SP-NOEL', 'CB-02'),
+('CTKM-SP-NOEL', 'AV-01'),
+('CTKM-SP-NOEL', 'BT-01'),
+('CTKM-SP-NOEL', 'DC-01'),
+('CTKM-SP-NOEL', 'TS-01'),
+('CTKM-SP-FLASH', 'DC-02'),
+('CTKM-SP-FLASH', 'DC-03'),
+('CTKM-SP-FLASH', 'DC-04');
+INSERT INTO `invoice_tiers` (`id`, `level`, `min_order`, `discount_type`, `discount_value`, `title`, `subtitle`, `gift`, `badge`, `color`, `active`, `applied_count`, `total_discount_given`, `description`) VALUES
+('TIER-200K', 1, 200000, 'fixed', 20000, 'Mức 1: Đơn từ 200.000đ', 'Giảm ngay 20.000đ trực tiếp vào hóa đơn', 'Tặng kèm 1 Bánh Tráng Phơi Sương mini', 'Mức 200K', 'emerald', TRUE, 148, 2960000, 'Áp dụng cho hóa đơn ăn vặt từ 200.000đ trở lên, tự động trừ 20.000đ tại giỏ hàng.'),
+('TIER-500K', 2, 500000, 'fixed', 60000, 'Mức 2: Đơn từ 500.000đ', 'Giảm ngay 60.000đ cho nhóm bạn ăn vặt tụ tập', 'Miễn phí Freeship toàn thành phố + Tặng 1 Trà Sữa Size L', 'Mức 500K (Phổ Biến)', 'blue', TRUE, 89, 5340000, 'Áp dụng cho đơn nhóm từ 500.000đ, giảm ngay 60.000đ và tặng kèm nước uống giải nhiệt.'),
+('TIER-1M', 3, 1000000, 'fixed', 150000, 'Mức 3: Đơn từ 1.000.000đ (1 Triệu)', 'Giảm sốc 150.000đ tiệc liên hoan, sinh nhật', 'Freeship Hỏa Tốc + Tặng Combo Cày Phim Thâu Đêm trị giá 85K', 'Mức 1 Triệu (VIP Party)', 'purple', TRUE, 34, 5100000, 'Đặc quyền tiệc lớn: Giảm trực tiếp 150.000đ cho đơn hàng tiệc gia đình, sinh nhật, công ty.');
+INSERT INTO `single_use_campaigns` (`id`, `title`, `prefix`, `total_count`, `valid_days`, `start_date`, `expiry_date`, `discount_value`, `min_order`, `description`, `status`) VALUES ('CAMPAIGN-NOEL-100', 'Đại Tiệc Tri Ân Noel - Phát Hành 100 Voucher (Xài 1 Lần)', 'NOEL1X', 100, 30, '2026-12-01', '2026-12-31', 30000, 100000, 'Chương trình phát hành 100 voucher độc quyền dịp Noel 2026. Mỗi mã voucher chỉ được sử dụng đúng 1 lần duy nhất trong vòng 30 ngày.', 'active');
+INSERT INTO `single_use_vouchers` (`id`, `campaign_id`, `code`, `discount_value`, `min_order`, `is_used`, `used_by`, `used_at`, `order_id`, `created_at`, `expires_at`) VALUES
+('V1X-001', 'CAMPAIGN-NOEL-100', 'NOEL1X-001', 30000, 100000, TRUE, 'Nguyễn Văn An (USR-01)', '2026-12-02 14:15', 'AV-89211', '2026-12-01', '2026-12-31'),
+('V1X-002', 'CAMPAIGN-NOEL-100', 'NOEL1X-002', 30000, 100000, TRUE, 'Trần Thị Mai (USR-02)', '2026-12-03 10:20', 'AV-89215', '2026-12-01', '2026-12-31'),
+('V1X-003', 'CAMPAIGN-NOEL-100', 'NOEL1X-003', 30000, 100000, TRUE, 'Lê Hoàng Nam (USR-03)', '2026-12-03 18:45', 'AV-89220', '2026-12-01', '2026-12-31'),
+('V1X-004', 'CAMPAIGN-NOEL-100', 'NOEL1X-004', 30000, 100000, TRUE, 'Phạm Minh Tuấn (USR-04)', '2026-12-04 12:10', 'AV-89228', '2026-12-01', '2026-12-31'),
+('V1X-005', 'CAMPAIGN-NOEL-100', 'NOEL1X-005', 30000, 100000, TRUE, 'Hoàng Yến Nhi (USR-05)', '2026-12-05 19:30', 'AV-89234', '2026-12-01', '2026-12-31'),
+('V1X-006', 'CAMPAIGN-NOEL-100', 'NOEL1X-006', 30000, 100000, TRUE, 'Đỗ Quốc Bảo (USR-06)', '2026-12-06 21:05', 'AV-89240', '2026-12-01', '2026-12-31'),
+('V1X-007', 'CAMPAIGN-NOEL-100', 'NOEL1X-007', 30000, 100000, TRUE, 'Vũ Thảo Linh (USR-07)', '2026-12-07 11:40', 'AV-89255', '2026-12-01', '2026-12-31'),
+('V1X-008', 'CAMPAIGN-NOEL-100', 'NOEL1X-008', 30000, 100000, TRUE, 'Bùi Gia Huy (USR-08)', '2026-12-08 16:12', 'AV-89262', '2026-12-01', '2026-12-31'),
+('V1X-009', 'CAMPAIGN-NOEL-100', 'NOEL1X-009', 30000, 100000, TRUE, 'Nguyễn Văn An (USR-01)', '2026-12-02 14:15', 'AV-89211', '2026-12-01', '2026-12-31'),
+('V1X-010', 'CAMPAIGN-NOEL-100', 'NOEL1X-010', 30000, 100000, TRUE, 'Trần Thị Mai (USR-02)', '2026-12-03 10:20', 'AV-89215', '2026-12-01', '2026-12-31'),
+('V1X-011', 'CAMPAIGN-NOEL-100', 'NOEL1X-011', 30000, 100000, TRUE, 'Lê Hoàng Nam (USR-03)', '2026-12-03 18:45', 'AV-89220', '2026-12-01', '2026-12-31'),
+('V1X-012', 'CAMPAIGN-NOEL-100', 'NOEL1X-012', 30000, 100000, TRUE, 'Phạm Minh Tuấn (USR-04)', '2026-12-04 12:10', 'AV-89228', '2026-12-01', '2026-12-31'),
+('V1X-013', 'CAMPAIGN-NOEL-100', 'NOEL1X-013', 30000, 100000, TRUE, 'Hoàng Yến Nhi (USR-05)', '2026-12-05 19:30', 'AV-89234', '2026-12-01', '2026-12-31'),
+('V1X-014', 'CAMPAIGN-NOEL-100', 'NOEL1X-014', 30000, 100000, TRUE, 'Đỗ Quốc Bảo (USR-06)', '2026-12-06 21:05', 'AV-89240', '2026-12-01', '2026-12-31'),
+('V1X-015', 'CAMPAIGN-NOEL-100', 'NOEL1X-015', 30000, 100000, TRUE, 'Vũ Thảo Linh (USR-07)', '2026-12-07 11:40', 'AV-89255', '2026-12-01', '2026-12-31'),
+('V1X-016', 'CAMPAIGN-NOEL-100', 'NOEL1X-016', 30000, 100000, TRUE, 'Bùi Gia Huy (USR-08)', '2026-12-08 16:12', 'AV-89262', '2026-12-01', '2026-12-31'),
+('V1X-017', 'CAMPAIGN-NOEL-100', 'NOEL1X-017', 30000, 100000, TRUE, 'Nguyễn Văn An (USR-01)', '2026-12-02 14:15', 'AV-89211', '2026-12-01', '2026-12-31'),
+('V1X-018', 'CAMPAIGN-NOEL-100', 'NOEL1X-018', 30000, 100000, TRUE, 'Trần Thị Mai (USR-02)', '2026-12-03 10:20', 'AV-89215', '2026-12-01', '2026-12-31'),
+('V1X-019', 'CAMPAIGN-NOEL-100', 'NOEL1X-019', 30000, 100000, TRUE, 'Lê Hoàng Nam (USR-03)', '2026-12-03 18:45', 'AV-89220', '2026-12-01', '2026-12-31'),
+('V1X-020', 'CAMPAIGN-NOEL-100', 'NOEL1X-020', 30000, 100000, TRUE, 'Phạm Minh Tuấn (USR-04)', '2026-12-04 12:10', 'AV-89228', '2026-12-01', '2026-12-31'),
+('V1X-021', 'CAMPAIGN-NOEL-100', 'NOEL1X-021', 30000, 100000, TRUE, 'Hoàng Yến Nhi (USR-05)', '2026-12-05 19:30', 'AV-89234', '2026-12-01', '2026-12-31'),
+('V1X-022', 'CAMPAIGN-NOEL-100', 'NOEL1X-022', 30000, 100000, TRUE, 'Đỗ Quốc Bảo (USR-06)', '2026-12-06 21:05', 'AV-89240', '2026-12-01', '2026-12-31'),
+('V1X-023', 'CAMPAIGN-NOEL-100', 'NOEL1X-023', 30000, 100000, TRUE, 'Vũ Thảo Linh (USR-07)', '2026-12-07 11:40', 'AV-89255', '2026-12-01', '2026-12-31'),
+('V1X-024', 'CAMPAIGN-NOEL-100', 'NOEL1X-024', 30000, 100000, TRUE, 'Bùi Gia Huy (USR-08)', '2026-12-08 16:12', 'AV-89262', '2026-12-01', '2026-12-31'),
+('V1X-025', 'CAMPAIGN-NOEL-100', 'NOEL1X-025', 30000, 100000, TRUE, 'Nguyễn Văn An (USR-01)', '2026-12-02 14:15', 'AV-89211', '2026-12-01', '2026-12-31'),
+('V1X-026', 'CAMPAIGN-NOEL-100', 'NOEL1X-026', 30000, 100000, TRUE, 'Trần Thị Mai (USR-02)', '2026-12-03 10:20', 'AV-89215', '2026-12-01', '2026-12-31'),
+('V1X-027', 'CAMPAIGN-NOEL-100', 'NOEL1X-027', 30000, 100000, TRUE, 'Lê Hoàng Nam (USR-03)', '2026-12-03 18:45', 'AV-89220', '2026-12-01', '2026-12-31'),
+('V1X-028', 'CAMPAIGN-NOEL-100', 'NOEL1X-028', 30000, 100000, TRUE, 'Phạm Minh Tuấn (USR-04)', '2026-12-04 12:10', 'AV-89228', '2026-12-01', '2026-12-31'),
+('V1X-029', 'CAMPAIGN-NOEL-100', 'NOEL1X-029', 30000, 100000, TRUE, 'Hoàng Yến Nhi (USR-05)', '2026-12-05 19:30', 'AV-89234', '2026-12-01', '2026-12-31'),
+('V1X-030', 'CAMPAIGN-NOEL-100', 'NOEL1X-030', 30000, 100000, TRUE, 'Đỗ Quốc Bảo (USR-06)', '2026-12-06 21:05', 'AV-89240', '2026-12-01', '2026-12-31'),
+('V1X-031', 'CAMPAIGN-NOEL-100', 'NOEL1X-031', 30000, 100000, TRUE, 'Vũ Thảo Linh (USR-07)', '2026-12-07 11:40', 'AV-89255', '2026-12-01', '2026-12-31'),
+('V1X-032', 'CAMPAIGN-NOEL-100', 'NOEL1X-032', 30000, 100000, TRUE, 'Bùi Gia Huy (USR-08)', '2026-12-08 16:12', 'AV-89262', '2026-12-01', '2026-12-31'),
+('V1X-033', 'CAMPAIGN-NOEL-100', 'NOEL1X-033', 30000, 100000, TRUE, 'Nguyễn Văn An (USR-01)', '2026-12-02 14:15', 'AV-89211', '2026-12-01', '2026-12-31'),
+('V1X-034', 'CAMPAIGN-NOEL-100', 'NOEL1X-034', 30000, 100000, TRUE, 'Trần Thị Mai (USR-02)', '2026-12-03 10:20', 'AV-89215', '2026-12-01', '2026-12-31'),
+('V1X-035', 'CAMPAIGN-NOEL-100', 'NOEL1X-035', 30000, 100000, TRUE, 'Lê Hoàng Nam (USR-03)', '2026-12-03 18:45', 'AV-89220', '2026-12-01', '2026-12-31'),
+('V1X-036', 'CAMPAIGN-NOEL-100', 'NOEL1X-036', 30000, 100000, TRUE, 'Phạm Minh Tuấn (USR-04)', '2026-12-04 12:10', 'AV-89228', '2026-12-01', '2026-12-31'),
+('V1X-037', 'CAMPAIGN-NOEL-100', 'NOEL1X-037', 30000, 100000, TRUE, 'Hoàng Yến Nhi (USR-05)', '2026-12-05 19:30', 'AV-89234', '2026-12-01', '2026-12-31'),
+('V1X-038', 'CAMPAIGN-NOEL-100', 'NOEL1X-038', 30000, 100000, TRUE, 'Đỗ Quốc Bảo (USR-06)', '2026-12-06 21:05', 'AV-89240', '2026-12-01', '2026-12-31'),
+('V1X-039', 'CAMPAIGN-NOEL-100', 'NOEL1X-039', 30000, 100000, FALSE, NULL, NULL, NULL, '2026-12-01', '2026-12-31'),
+('V1X-040', 'CAMPAIGN-NOEL-100', 'NOEL1X-040', 30000, 100000, FALSE, NULL, NULL, NULL, '2026-12-01', '2026-12-31'),
+('V1X-041', 'CAMPAIGN-NOEL-100', 'NOEL1X-041', 30000, 100000, FALSE, NULL, NULL, NULL, '2026-12-01', '2026-12-31'),
+('V1X-042', 'CAMPAIGN-NOEL-100', 'NOEL1X-042', 30000, 100000, FALSE, NULL, NULL, NULL, '2026-12-01', '2026-12-31'),
+('V1X-043', 'CAMPAIGN-NOEL-100', 'NOEL1X-043', 30000, 100000, FALSE, NULL, NULL, NULL, '2026-12-01', '2026-12-31'),
+('V1X-044', 'CAMPAIGN-NOEL-100', 'NOEL1X-044', 30000, 100000, FALSE, NULL, NULL, NULL, '2026-12-01', '2026-12-31'),
+('V1X-045', 'CAMPAIGN-NOEL-100', 'NOEL1X-045', 30000, 100000, FALSE, NULL, NULL, NULL, '2026-12-01', '2026-12-31'),
+('V1X-046', 'CAMPAIGN-NOEL-100', 'NOEL1X-046', 30000, 100000, FALSE, NULL, NULL, NULL, '2026-12-01', '2026-12-31'),
+('V1X-047', 'CAMPAIGN-NOEL-100', 'NOEL1X-047', 30000, 100000, FALSE, NULL, NULL, NULL, '2026-12-01', '2026-12-31'),
+('V1X-048', 'CAMPAIGN-NOEL-100', 'NOEL1X-048', 30000, 100000, FALSE, NULL, NULL, NULL, '2026-12-01', '2026-12-31'),
+('V1X-049', 'CAMPAIGN-NOEL-100', 'NOEL1X-049', 30000, 100000, FALSE, NULL, NULL, NULL, '2026-12-01', '2026-12-31'),
+('V1X-050', 'CAMPAIGN-NOEL-100', 'NOEL1X-050', 30000, 100000, FALSE, NULL, NULL, NULL, '2026-12-01', '2026-12-31'),
+('V1X-051', 'CAMPAIGN-NOEL-100', 'NOEL1X-051', 30000, 100000, FALSE, NULL, NULL, NULL, '2026-12-01', '2026-12-31'),
+('V1X-052', 'CAMPAIGN-NOEL-100', 'NOEL1X-052', 30000, 100000, FALSE, NULL, NULL, NULL, '2026-12-01', '2026-12-31'),
+('V1X-053', 'CAMPAIGN-NOEL-100', 'NOEL1X-053', 30000, 100000, FALSE, NULL, NULL, NULL, '2026-12-01', '2026-12-31'),
+('V1X-054', 'CAMPAIGN-NOEL-100', 'NOEL1X-054', 30000, 100000, FALSE, NULL, NULL, NULL, '2026-12-01', '2026-12-31'),
+('V1X-055', 'CAMPAIGN-NOEL-100', 'NOEL1X-055', 30000, 100000, FALSE, NULL, NULL, NULL, '2026-12-01', '2026-12-31'),
+('V1X-056', 'CAMPAIGN-NOEL-100', 'NOEL1X-056', 30000, 100000, FALSE, NULL, NULL, NULL, '2026-12-01', '2026-12-31'),
+('V1X-057', 'CAMPAIGN-NOEL-100', 'NOEL1X-057', 30000, 100000, FALSE, NULL, NULL, NULL, '2026-12-01', '2026-12-31'),
+('V1X-058', 'CAMPAIGN-NOEL-100', 'NOEL1X-058', 30000, 100000, FALSE, NULL, NULL, NULL, '2026-12-01', '2026-12-31'),
+('V1X-059', 'CAMPAIGN-NOEL-100', 'NOEL1X-059', 30000, 100000, FALSE, NULL, NULL, NULL, '2026-12-01', '2026-12-31'),
+('V1X-060', 'CAMPAIGN-NOEL-100', 'NOEL1X-060', 30000, 100000, FALSE, NULL, NULL, NULL, '2026-12-01', '2026-12-31'),
+('V1X-061', 'CAMPAIGN-NOEL-100', 'NOEL1X-061', 30000, 100000, FALSE, NULL, NULL, NULL, '2026-12-01', '2026-12-31'),
+('V1X-062', 'CAMPAIGN-NOEL-100', 'NOEL1X-062', 30000, 100000, FALSE, NULL, NULL, NULL, '2026-12-01', '2026-12-31'),
+('V1X-063', 'CAMPAIGN-NOEL-100', 'NOEL1X-063', 30000, 100000, FALSE, NULL, NULL, NULL, '2026-12-01', '2026-12-31'),
+('V1X-064', 'CAMPAIGN-NOEL-100', 'NOEL1X-064', 30000, 100000, FALSE, NULL, NULL, NULL, '2026-12-01', '2026-12-31'),
+('V1X-065', 'CAMPAIGN-NOEL-100', 'NOEL1X-065', 30000, 100000, FALSE, NULL, NULL, NULL, '2026-12-01', '2026-12-31'),
+('V1X-066', 'CAMPAIGN-NOEL-100', 'NOEL1X-066', 30000, 100000, FALSE, NULL, NULL, NULL, '2026-12-01', '2026-12-31'),
+('V1X-067', 'CAMPAIGN-NOEL-100', 'NOEL1X-067', 30000, 100000, FALSE, NULL, NULL, NULL, '2026-12-01', '2026-12-31'),
+('V1X-068', 'CAMPAIGN-NOEL-100', 'NOEL1X-068', 30000, 100000, FALSE, NULL, NULL, NULL, '2026-12-01', '2026-12-31'),
+('V1X-069', 'CAMPAIGN-NOEL-100', 'NOEL1X-069', 30000, 100000, FALSE, NULL, NULL, NULL, '2026-12-01', '2026-12-31'),
+('V1X-070', 'CAMPAIGN-NOEL-100', 'NOEL1X-070', 30000, 100000, FALSE, NULL, NULL, NULL, '2026-12-01', '2026-12-31'),
+('V1X-071', 'CAMPAIGN-NOEL-100', 'NOEL1X-071', 30000, 100000, FALSE, NULL, NULL, NULL, '2026-12-01', '2026-12-31'),
+('V1X-072', 'CAMPAIGN-NOEL-100', 'NOEL1X-072', 30000, 100000, FALSE, NULL, NULL, NULL, '2026-12-01', '2026-12-31'),
+('V1X-073', 'CAMPAIGN-NOEL-100', 'NOEL1X-073', 30000, 100000, FALSE, NULL, NULL, NULL, '2026-12-01', '2026-12-31'),
+('V1X-074', 'CAMPAIGN-NOEL-100', 'NOEL1X-074', 30000, 100000, FALSE, NULL, NULL, NULL, '2026-12-01', '2026-12-31'),
+('V1X-075', 'CAMPAIGN-NOEL-100', 'NOEL1X-075', 30000, 100000, FALSE, NULL, NULL, NULL, '2026-12-01', '2026-12-31'),
+('V1X-076', 'CAMPAIGN-NOEL-100', 'NOEL1X-076', 30000, 100000, FALSE, NULL, NULL, NULL, '2026-12-01', '2026-12-31'),
+('V1X-077', 'CAMPAIGN-NOEL-100', 'NOEL1X-077', 30000, 100000, FALSE, NULL, NULL, NULL, '2026-12-01', '2026-12-31'),
+('V1X-078', 'CAMPAIGN-NOEL-100', 'NOEL1X-078', 30000, 100000, FALSE, NULL, NULL, NULL, '2026-12-01', '2026-12-31'),
+('V1X-079', 'CAMPAIGN-NOEL-100', 'NOEL1X-079', 30000, 100000, FALSE, NULL, NULL, NULL, '2026-12-01', '2026-12-31'),
+('V1X-080', 'CAMPAIGN-NOEL-100', 'NOEL1X-080', 30000, 100000, FALSE, NULL, NULL, NULL, '2026-12-01', '2026-12-31'),
+('V1X-081', 'CAMPAIGN-NOEL-100', 'NOEL1X-081', 30000, 100000, FALSE, NULL, NULL, NULL, '2026-12-01', '2026-12-31'),
+('V1X-082', 'CAMPAIGN-NOEL-100', 'NOEL1X-082', 30000, 100000, FALSE, NULL, NULL, NULL, '2026-12-01', '2026-12-31'),
+('V1X-083', 'CAMPAIGN-NOEL-100', 'NOEL1X-083', 30000, 100000, FALSE, NULL, NULL, NULL, '2026-12-01', '2026-12-31'),
+('V1X-084', 'CAMPAIGN-NOEL-100', 'NOEL1X-084', 30000, 100000, FALSE, NULL, NULL, NULL, '2026-12-01', '2026-12-31'),
+('V1X-085', 'CAMPAIGN-NOEL-100', 'NOEL1X-085', 30000, 100000, FALSE, NULL, NULL, NULL, '2026-12-01', '2026-12-31'),
+('V1X-086', 'CAMPAIGN-NOEL-100', 'NOEL1X-086', 30000, 100000, FALSE, NULL, NULL, NULL, '2026-12-01', '2026-12-31'),
+('V1X-087', 'CAMPAIGN-NOEL-100', 'NOEL1X-087', 30000, 100000, FALSE, NULL, NULL, NULL, '2026-12-01', '2026-12-31'),
+('V1X-088', 'CAMPAIGN-NOEL-100', 'NOEL1X-088', 30000, 100000, FALSE, NULL, NULL, NULL, '2026-12-01', '2026-12-31'),
+('V1X-089', 'CAMPAIGN-NOEL-100', 'NOEL1X-089', 30000, 100000, FALSE, NULL, NULL, NULL, '2026-12-01', '2026-12-31'),
+('V1X-090', 'CAMPAIGN-NOEL-100', 'NOEL1X-090', 30000, 100000, FALSE, NULL, NULL, NULL, '2026-12-01', '2026-12-31'),
+('V1X-091', 'CAMPAIGN-NOEL-100', 'NOEL1X-091', 30000, 100000, FALSE, NULL, NULL, NULL, '2026-12-01', '2026-12-31'),
+('V1X-092', 'CAMPAIGN-NOEL-100', 'NOEL1X-092', 30000, 100000, FALSE, NULL, NULL, NULL, '2026-12-01', '2026-12-31'),
+('V1X-093', 'CAMPAIGN-NOEL-100', 'NOEL1X-093', 30000, 100000, FALSE, NULL, NULL, NULL, '2026-12-01', '2026-12-31'),
+('V1X-094', 'CAMPAIGN-NOEL-100', 'NOEL1X-094', 30000, 100000, FALSE, NULL, NULL, NULL, '2026-12-01', '2026-12-31'),
+('V1X-095', 'CAMPAIGN-NOEL-100', 'NOEL1X-095', 30000, 100000, FALSE, NULL, NULL, NULL, '2026-12-01', '2026-12-31'),
+('V1X-096', 'CAMPAIGN-NOEL-100', 'NOEL1X-096', 30000, 100000, FALSE, NULL, NULL, NULL, '2026-12-01', '2026-12-31'),
+('V1X-097', 'CAMPAIGN-NOEL-100', 'NOEL1X-097', 30000, 100000, FALSE, NULL, NULL, NULL, '2026-12-01', '2026-12-31'),
+('V1X-098', 'CAMPAIGN-NOEL-100', 'NOEL1X-098', 30000, 100000, FALSE, NULL, NULL, NULL, '2026-12-01', '2026-12-31'),
+('V1X-099', 'CAMPAIGN-NOEL-100', 'NOEL1X-099', 30000, 100000, FALSE, NULL, NULL, NULL, '2026-12-01', '2026-12-31'),
+('V1X-100', 'CAMPAIGN-NOEL-100', 'NOEL1X-100', 30000, 100000, FALSE, NULL, NULL, NULL, '2026-12-01', '2026-12-31');

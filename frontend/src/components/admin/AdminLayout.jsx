@@ -66,9 +66,9 @@ export default function AdminLayout({ children }) {
   ];
 
   return (
-    <div className="min-h-screen bg-slate-100 flex flex-col md:flex-row text-slate-800">
+    <div className="print-layout-root min-h-screen bg-slate-100 flex flex-col md:flex-row text-slate-800">
       {/* Sidebar Navigation */}
-      <aside className="w-full md:w-64 bg-slate-900 text-slate-300 flex flex-col justify-between shrink-0 shadow-md border-r border-slate-800">
+      <aside className="no-print w-full md:w-64 bg-slate-900 text-slate-300 flex flex-col justify-between shrink-0 shadow-md border-r border-slate-800">
         <div>
           {/* Logo & Portal title */}
           <div className="p-4 border-b border-slate-800 flex items-center justify-between">
@@ -167,9 +167,9 @@ export default function AdminLayout({ children }) {
       </aside>
 
       {/* Main Content Area */}
-      <div className="flex-1 flex flex-col min-w-0 overflow-y-auto">
+      <div className="print-layout-content flex-1 flex flex-col min-w-0 overflow-y-auto">
         {/* Top Header */}
-        <header className="bg-white border-b border-slate-200 px-6 py-3 flex items-center justify-between sticky top-0 z-30 shadow-2xs">
+        <header className="no-print bg-white border-b border-slate-200 px-6 py-3 flex items-center justify-between sticky top-0 z-30 shadow-2xs">
           <div className="flex items-center gap-3">
             <h1 className="text-sm font-bold text-slate-900 uppercase tracking-wide">
               {navItems.find((i) => i.id === adminTab)?.label}
@@ -198,7 +198,7 @@ export default function AdminLayout({ children }) {
         </header>
 
         {/* Tab Content Container */}
-        <main className="p-4 sm:p-5 flex-1 max-w-7xl w-full mx-auto space-y-5">
+        <main className="print-layout-main p-4 sm:p-5 flex-1 max-w-7xl w-full mx-auto space-y-5">
           {children}
         </main>
       </div>

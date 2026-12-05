@@ -14,31 +14,80 @@ import {
 } from 'lucide-react';
 
 export default function AdminDashboard() {
-  const { orders, products, updateOrderStatus, setAdminTab } = useApp();
+  const { orders, products, reviews, updateOrderStatus, setAdminTab } = useApp();
 
-  // Metrics calculation
+  // Metrics calculation from real orders, products & reviews
   const completedOrders = orders.filter((o) => o.status === 'completed');
-  const totalRevenue = completedOrders.reduce((sum, o) => sum + (o.totalAmount || 0), 0);
+  const totalRevenue = completedOrders.reduce((sum, o) => sum + (Number(o.totalAmount) || 0), 0);
 
   const pendingOrders = orders.filter((o) => o.status === 'pending');
   const lowStockProducts = products.filter((p) => p.stock > 0 && p.stock <= 5);
   const outOfStockProducts = products.filter((p) => p.stock <= 0);
 
+  // Real Rating from reviews + products
+  const visibleReviews = (reviews || []).filter((r) => !r.isHidden && Number(r.rating) > 0);
+  const avgRating =
+    visibleReviews.length > 0
+      ? (visibleReviews.reduce((s, r) => s + Number(r.rating), 0) / visibleReviews.length).toFixed(1)
+      : products.length > 0
+      ? (products.reduce((s, p) => s + (Number(p.rating) || 0), 0) / products.length).toFixed(1)
+      : '0.0';
+  const satisfiedPct =
+    visibleReviews.length > 0
+      ? Math.round((visibleReviews.filter((r) => Number(r.rating) >= 4).length / visibleReviews.length) * 100)
+      : 100;
+
+  // Real 7 nearest days with completed revenue
+  const revenueByDateMap = new Map();
+  completedOrders.forEach((o) => {
+    const ymd = String(o.orderDate || '').trim().slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd)) return;
+    revenueByDateMap.set(ymd, (revenueByDateMap.get(ymd) || 0) + (Number(o.totalAmount) || 0));
+  });
+  const sortedDates = Array.from(revenueByDateMap.keys()).sort();
+  const recentDates = sortedDates.slice(-7);
+  const maxDailyRevenue = Math.max(...recentDates.map((d) => revenueByDateMap.get(d) || 0), 1);
+  const revenueData = recentDates.map((ymd) => {
+    const value = revenueByDateMap.get(ymd) || 0;
+    const heightPct = Math.max(8, Math.round((value / maxDailyRevenue) * 100));
+    return {
+      day: `${ymd.slice(8, 10)}/${ymd.slice(5, 7)}`,
+      fullDate: ymd,
+      value,
+      height: `${heightPct}%`,
+    };
+  });
+
+  const peakDay = revenueData.reduce(
+    (best, cur) => (cur.value > (best?.value || 0) ? cur : best),
+    null
+  );
+  const avgDailyRevenue =
+    revenueData.length > 0
+      ? Math.round(revenueData.reduce((s, d) => s + d.value, 0) / revenueData.length)
+      : 0;
+
+  // Compute completion rate + peak hour slot dynamically
+  const completionRate =
+    orders.length > 0 ? Math.round((completedOrders.length / orders.length) * 100) : 0;
+
+  const hourBuckets = {};
+  orders.forEach((o) => {
+    const timePart = String(o.orderDate || '').split(' ')[1];
+    const hour = timePart ? Number(timePart.split(':')[0]) : NaN;
+    if (!Number.isNaN(hour)) {
+      hourBuckets[hour] = (hourBuckets[hour] || 0) + 1;
+    }
+  });
+  const topHourEntry = Object.entries(hourBuckets).sort((a, b) => b[1] - a[1])[0];
+  const peakHourLabel = topHourEntry
+    ? `${String(topHourEntry[0]).padStart(2, '0')}:00 - ${String(Number(topHourEntry[0]) + 1).padStart(2, '0')}:00`
+    : 'Chưa có dữ liệu giờ';
+
   // Top 5 best selling snacks
   const topSellers = [...products]
     .sort((a, b) => (b.soldCount || 0) - (a.soldCount || 0))
     .slice(0, 5);
-
-  // Simulated 7-day revenue bar data
-  const revenueData = [
-    { day: 'T2', value: 1250000, height: '45%' },
-    { day: 'T3', value: 1820000, height: '65%' },
-    { day: 'T4', value: 1400000, height: '50%' },
-    { day: 'T5', value: 2100000, height: '75%' },
-    { day: 'T6', value: 2850000, height: '90%' },
-    { day: 'T7', value: 3400000, height: '100%' },
-    { day: 'CN', value: 2950000, height: '92%' },
-  ];
 
   return (
     <div className="space-y-5">
@@ -58,7 +107,7 @@ export default function AdminDashboard() {
             </div>
             <div className="flex items-center gap-1 text-[11px] text-emerald-700 font-semibold mt-1">
               <TrendingUp className="w-3.5 h-3.5" />
-              <span>+18.4% so với kỳ trước</span>
+              <span>{completedOrders.length} đơn hoàn tất ({completionRate}% tổng đơn)</span>
             </div>
           </div>
         </div>
@@ -107,9 +156,9 @@ export default function AdminDashboard() {
             </div>
           </div>
           <div>
-            <div className="text-2xl font-bold text-slate-900">4.9 ★ / 5.0</div>
+            <div className="text-2xl font-bold text-slate-900">{avgRating} ★ / 5.0</div>
             <div className="text-[11px] text-slate-500 mt-1">
-              Hơn 98% thực khách hài lòng
+              {satisfiedPct}% hài lòng ({visibleReviews.length} đánh giá)
             </div>
           </div>
         </div>
@@ -119,37 +168,50 @@ export default function AdminDashboard() {
       <div className="grid lg:grid-cols-12 gap-5">
         {/* Revenue Chart (7 cols) */}
         <div className="lg:col-span-7 bg-white p-5 rounded-xl border border-slate-200 shadow-2xs space-y-3">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <div>
               <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider">
-                Doanh Thu Bán Hàng 7 Ngày Gần Nhất
+                Doanh Thu 7 Ngày Có Đơn Gần Nhất
               </h3>
-              <p className="text-xs text-slate-500">Đơn vị tính: VNĐ</p>
+              <p className="text-xs text-slate-500">Tổng hợp từ đơn đã hoàn tất (VNĐ)</p>
             </div>
             <span className="text-xs font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-md">
-              Cao nhất: 3.400.000đ (Thứ 7)
+              {peakDay
+                ? `Cao nhất: ${peakDay.value.toLocaleString('vi-VN')}đ (${peakDay.day})`
+                : 'Chưa có đơn hoàn tất'}
             </span>
           </div>
 
           {/* Bar Chart Visualization */}
           <div className="h-52 flex items-end justify-between gap-3 pt-6 pb-2 px-2 border-b border-slate-100">
-            {revenueData.map((d, i) => (
-              <div key={i} className="flex-1 flex flex-col items-center gap-2 group h-full justify-end">
-                <span className="text-[10px] font-semibold text-slate-500 opacity-0 group-hover:opacity-100 transition whitespace-nowrap">
-                  {(d.value / 1000).toLocaleString('vi-VN')}K
-                </span>
-                <div
-                  className="w-full bg-orange-600 hover:bg-orange-700 rounded-t-md transition-all duration-200"
-                  style={{ height: d.height }}
-                ></div>
-                <span className="text-xs font-semibold text-slate-700">{d.day}</span>
+            {revenueData.length === 0 ? (
+              <div className="w-full text-center text-xs text-slate-400 py-16">
+                Chưa có dữ liệu đơn hàng hoàn tất
               </div>
-            ))}
+            ) : (
+              revenueData.map((d, i) => (
+                <div key={d.fullDate || i} className="flex-1 flex flex-col items-center gap-2 group h-full justify-end">
+                  <span className="text-[10px] font-semibold text-slate-500 opacity-0 group-hover:opacity-100 transition whitespace-nowrap">
+                    {Math.round(d.value / 1000).toLocaleString('vi-VN')}K
+                  </span>
+                  <div
+                    className="w-full bg-orange-600 hover:bg-orange-700 rounded-t-md transition-all duration-200"
+                    style={{ height: d.height }}
+                    title={`${d.fullDate}: ${d.value.toLocaleString('vi-VN')}đ`}
+                  ></div>
+                  <span className="text-xs font-semibold text-slate-700">{d.day}</span>
+                </div>
+              ))
+            )}
           </div>
 
           <div className="flex items-center justify-between text-xs text-slate-500 pt-1">
-            <span>• Trung bình ngày: <strong className="text-slate-700">2.250.000đ</strong></span>
-            <span>• Khung giờ đông: <strong className="text-slate-700">15:00 - 18:00 & 20:00 - 22:30</strong></span>
+            <span>
+              • Trung bình/ngày: <strong className="text-slate-700">{avgDailyRevenue.toLocaleString('vi-VN')}đ</strong>
+            </span>
+            <span>
+              • Khung giờ đông đơn: <strong className="text-slate-700">{peakHourLabel}</strong>
+            </span>
           </div>
         </div>
 

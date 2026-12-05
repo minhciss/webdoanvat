@@ -21,6 +21,7 @@ export default function ProfileView() {
     user,
     setIsAuthModalOpen,
     updateProfile,
+    changePassword,
     orders,
     setActiveTrackingId,
     setCustomerTab,
@@ -62,15 +63,17 @@ export default function ProfileView() {
     });
   };
 
-  const handleChangePassword = (e) => {
+  const handleChangePassword = async (e) => {
     e.preventDefault();
     if (!oldPass || !newPass) {
       showToast('Vui lòng điền mật khẩu cũ và mới!', 'error');
       return;
     }
-    showToast('Đổi mật khẩu thành công!');
-    setOldPass('');
-    setNewPass('');
+    const res = await changePassword(oldPass, newPass);
+    if (res?.ok) {
+      setOldPass('');
+      setNewPass('');
+    }
   };
 
   const handleReorder = (order) => {

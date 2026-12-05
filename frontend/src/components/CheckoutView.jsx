@@ -23,18 +23,18 @@ export default function CheckoutView() {
     cartSubtotal,
     shippingFee,
     discountAmount,
+    voucherDiscountAmount,
+    tierDiscountAmount,
+    matchedInvoiceTier,
     cartTotal,
     appliedVoucher,
     createOrder,
     setCustomerTab,
     user,
     showToast,
-    invoiceTiers,
   } = useApp();
 
-  const matchedTier = [...(invoiceTiers || [])]
-    .filter((t) => t.active && cartSubtotal >= t.minOrder)
-    .sort((a, b) => b.minOrder - a.minOrder)[0];
+  const matchedTier = matchedInvoiceTier;
 
   const [customerName, setCustomerName] = useState(user?.name || '');
   const [customerPhone, setCustomerPhone] = useState(user?.phone || '');
@@ -59,7 +59,7 @@ export default function CheckoutView() {
     showToast(`Đã sao chép ${label}!`);
   };
 
-  const handleSubmitOrder = (e) => {
+  const handleSubmitOrder = async (e) => {
     e.preventDefault();
 
     if (!customerName.trim()) {
@@ -76,17 +76,17 @@ export default function CheckoutView() {
     }
 
     setIsSubmitting(true);
-
-    setTimeout(() => {
-      createOrder({
+    try {
+      await createOrder({
         customerName: customerName.trim(),
         customerPhone: customerPhone.trim(),
         shippingAddress: shippingAddress.trim(),
         note: note.trim(),
         paymentMethod,
       });
+    } finally {
       setIsSubmitting(false);
-    }, 600);
+    }
   };
 
   if (cart.length === 0) {
@@ -522,15 +522,22 @@ export default function CheckoutView() {
               {appliedVoucher && (
                 <div className="flex justify-between text-emerald-600 font-bold bg-emerald-50 px-2.5 py-1.5 rounded-xl">
                   <span>Voucher ({appliedVoucher.code}):</span>
-                  <span>-{discountAmount.toLocaleString('vi-VN')}đ</span>
+                  <span>-{(voucherDiscountAmount ?? discountAmount ?? 0).toLocaleString('vi-VN')}đ</span>
                 </div>
               )}
 
               {matchedTier && (
-                <div className="p-2.5 bg-blue-50 border border-blue-200 rounded-xl text-xs space-y-0.5">
-                  <div className="flex items-center gap-1.5 font-bold text-blue-900">
-                    <Sparkles className="w-3.5 h-3.5 text-blue-600" />
-                    <span>Ưu đãi mức đơn: {matchedTier.title}</span>
+                <div className="p-2.5 bg-blue-50 border border-blue-200 rounded-xl text-xs space-y-1">
+                  <div className="flex items-center justify-between gap-1.5 font-bold text-blue-900">
+                    <div className="flex items-center gap-1.5">
+                      <Sparkles className="w-3.5 h-3.5 text-blue-600" />
+                      <span>CTKM mức đơn: {matchedTier.title}</span>
+                    </div>
+                    {tierDiscountAmount > 0 && (
+                      <span className="text-blue-700">
+                        -{tierDiscountAmount.toLocaleString('vi-VN')}đ
+                      </span>
+                    )}
                   </div>
                   <p className="text-[11px] text-blue-700">🎁 {matchedTier.gift}</p>
                 </div>

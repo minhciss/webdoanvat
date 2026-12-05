@@ -1,21 +1,15 @@
-import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
-import {
-  INITIAL_PRODUCTS,
-  AVAILABLE_VOUCHERS,
-  INITIAL_ORDERS,
-  INITIAL_REVIEWS,
-  INITIAL_CUSTOMERS,
-  INITIAL_AUDIT_LOGS,
-  INITIAL_PRODUCT_PROMOTIONS,
-  INITIAL_INVOICE_TIERS,
-  INITIAL_SINGLE_USE_CAMPAIGNS,
-  generate100NoelVouchers,
-} from '../data/mockData';
+import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
 import confetti from 'canvas-confetti';
+import { api, getAuthToken, setAuthToken } from '../services/api';
+import {
+  getProductEffectivePricing,
+  getMatchedInvoiceTier,
+  calculateTierDiscount,
+  isVoucherExpired,
+} from '../utils/promotions';
 
 const AppContext = createContext();
 
-// Helper to parse current URL hash into viewMode and active tabs
 export const parseHashRoute = (hashString) => {
   const hash = hashString || (typeof window !== 'undefined' ? window.location.hash : '') || '#home';
 
@@ -23,6 +17,7 @@ export const parseHashRoute = (hashString) => {
     const tab = hash.replace('#admin-', '').trim() || 'dashboard';
     const validAdminTabs = [
       'dashboard',
+      'reports',
       'products',
       'orders',
       'customers',
@@ -85,216 +80,169 @@ export const parseHashRoute = (hashString) => {
 };
 
 export function AppProvider({ children }) {
-  // Parse initial route from window.location.hash once on mount
-  const initialRoute = useRef(parseHashRoute(typeof window !== 'undefined' ? window.location.hash : '')).current;
+  const initialRoute = useRef(
+    parseHashRoute(typeof window !== 'undefined' ? window.location.hash : '')
+  ).current;
 
-  // Navigation / View modes (initialized from current URL hash so F5 stays on current page!)
-  const [viewMode, setViewMode] = useState(initialRoute.viewMode); // 'customer' | 'admin'
-  const [customerTab, setCustomerTab] = useState(initialRoute.customerTab); // 'home' | 'menu' | 'cart' | 'checkout' | 'tracking' | 'profile' | 'product-detail'
-  const [adminTab, setAdminTab] = useState(initialRoute.adminTab); // 'dashboard' | 'products' | 'orders' | 'customers' | 'inventory' | 'vouchers' | 'reviews' | 'logs'
+  const [viewMode, setViewModeState] = useState(initialRoute.viewMode);
+  const [customerTab, setCustomerTab] = useState(initialRoute.customerTab);
+  const [adminTab, setAdminTab] = useState(initialRoute.adminTab);
 
-  // Products
-  const [products, setProducts] = useState(() => {
-    const savedVersion = localStorage.getItem('anvat_products_version');
-    const saved = localStorage.getItem('anvat_products');
-    if (saved && savedVersion === 'v4_flan_accurate_sauce_no_ice') {
-      return JSON.parse(saved);
-    }
-    localStorage.setItem('anvat_products_version', 'v4_flan_accurate_sauce_no_ice');
-    localStorage.setItem('anvat_products', JSON.stringify(INITIAL_PRODUCTS));
-    return INITIAL_PRODUCTS;
-  });
+  // Dữ liệu thực tế lấy từ Backend Express + MySQL (không lưu dữ liệu nghiệp vụ vào localStorage)
+  const [products, setProducts] = useState([]);
+  const [categories, setCategories] = useState([]);
+  const [orders, setOrders] = useState([]);
+  const [vouchers, setVouchers] = useState([]);
+  const [productPromotions, setProductPromotions] = useState([]);
+  const [invoiceTiers, setInvoiceTiers] = useState([]);
+  const [singleUseCampaigns, setSingleUseCampaigns] = useState([]);
+  const [reviews, setReviews] = useState([]);
+  const [customers, setCustomers] = useState([]);
+  const [auditLogs, setAuditLogs] = useState([]);
 
-  // Cart
-  const [cart, setCart] = useState(() => {
-    const saved = localStorage.getItem('anvat_cart');
-    return saved ? JSON.parse(saved) : [];
-  });
+  const [isLoadingData, setIsLoadingData] = useState(true);
+  const [apiError, setApiError] = useState('');
 
-  // Vouchers & CTKM (Chương trình khuyến mãi)
-  const [vouchers, setVouchers] = useState(AVAILABLE_VOUCHERS);
   const [appliedVoucher, setAppliedVoucher] = useState(null);
   const [voucherError, setVoucherError] = useState('');
-
-  // 1. CTKM Theo Sản Phẩm (Noel, Flash Sale...)
-  const [productPromotions, setProductPromotions] = useState(() => {
-    const saved = localStorage.getItem('anvat_product_promotions');
-    return saved ? JSON.parse(saved) : INITIAL_PRODUCT_PROMOTIONS;
-  });
-
-  useEffect(() => {
-    localStorage.setItem('anvat_product_promotions', JSON.stringify(productPromotions));
-  }, [productPromotions]);
-
-  // 2. CTKM Theo Mức Hóa Đơn (3 Mức: 200k, 500k, 1Tr)
-  const [invoiceTiers, setInvoiceTiers] = useState(() => {
-    const saved = localStorage.getItem('anvat_invoice_tiers');
-    return saved ? JSON.parse(saved) : INITIAL_INVOICE_TIERS;
-  });
-
-  useEffect(() => {
-    localStorage.setItem('anvat_invoice_tiers', JSON.stringify(invoiceTiers));
-  }, [invoiceTiers]);
-
-  // 3. CTKM Voucher Xài 1 Lần (100 Voucher trong 30 ngày)
-  const [singleUseCampaigns, setSingleUseCampaigns] = useState(() => {
-    const saved = localStorage.getItem('anvat_single_use_campaigns');
-    return saved ? JSON.parse(saved) : INITIAL_SINGLE_USE_CAMPAIGNS;
-  });
-
-  useEffect(() => {
-    localStorage.setItem('anvat_single_use_campaigns', JSON.stringify(singleUseCampaigns));
-  }, [singleUseCampaigns]);
-
-  // Orders
-  const [orders, setOrders] = useState(() => {
-    const savedVersion = localStorage.getItem('anvat_orders_version');
-    const saved = localStorage.getItem('anvat_orders');
-    if (saved && savedVersion === 'v3_user_specific_orders') {
-      return JSON.parse(saved);
-    }
-    localStorage.setItem('anvat_orders_version', 'v3_user_specific_orders');
-    localStorage.setItem('anvat_orders', JSON.stringify(INITIAL_ORDERS));
-    return INITIAL_ORDERS;
-  });
   const [activeTrackingId, setActiveTrackingId] = useState(initialRoute.activeTrackingId || 'AV-89211');
-
-  // Reviews (persisted to localStorage)
-  const [reviews, setReviews] = useState(() => {
-    const saved = localStorage.getItem('anvat_reviews');
-    return saved ? JSON.parse(saved) : INITIAL_REVIEWS;
-  });
-
-  useEffect(() => {
-    localStorage.setItem('anvat_reviews', JSON.stringify(reviews));
-  }, [reviews]);
-
-  // Audit Logs
-  const [auditLogs, setAuditLogs] = useState(INITIAL_AUDIT_LOGS);
-
-  // User Authentication (null by default if not logged in, loaded from localStorage)
-  const [user, setUser] = useState(() => {
-    const saved = localStorage.getItem('anvat_user');
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved);
-        if (parsed && parsed.role !== 'guest' && parsed.id !== 'GUEST') {
-          return parsed;
-        }
-        return null;
-      } catch (e) {
-        return null;
-      }
-    }
-    return null;
-  });
-
-  // Always keep non-guest user synced with localStorage so F5 NEVER logs out!
-  useEffect(() => {
-    if (user && user.role !== 'guest' && user.id !== 'GUEST') {
-      localStorage.setItem('anvat_user', JSON.stringify(user));
-    } else {
-      localStorage.removeItem('anvat_user');
-    }
-  }, [user]);
-
-  // Customers Management (Admin)
-  const [customers, setCustomers] = useState(() => {
-    const saved = localStorage.getItem('anvat_customers');
-    const savedVersion = localStorage.getItem('anvat_customers_version');
-    if (saved && savedVersion === 'v3_auto_sync_minhzz') {
-      try {
-        return JSON.parse(saved);
-      } catch (e) {
-        return INITIAL_CUSTOMERS;
-      }
-    }
-    localStorage.setItem('anvat_customers_version', 'v3_auto_sync_minhzz');
-    // Merge existing saved customers with INITIAL_CUSTOMERS (including minhzz0201)
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved);
-        const map = new Map();
-        INITIAL_CUSTOMERS.forEach((c) => map.set((c.email || c.id).toLowerCase(), c));
-        parsed.forEach((c) => {
-          const key = (c.email || c.id).toLowerCase();
-          map.set(key, { ...map.get(key), ...c });
-        });
-        const merged = Array.from(map.values());
-        localStorage.setItem('anvat_customers', JSON.stringify(merged));
-        return merged;
-      } catch (e) {}
-    }
-    localStorage.setItem('anvat_customers', JSON.stringify(INITIAL_CUSTOMERS));
-    return INITIAL_CUSTOMERS;
-  });
-
-  useEffect(() => {
-    localStorage.setItem('anvat_customers', JSON.stringify(customers));
-  }, [customers]);
-
-  // Always auto-sync logged-in customer into `customers` list so Admin always sees them!
-  useEffect(() => {
-    if (user && user.role !== 'guest' && user.id !== 'GUEST' && user.role !== 'admin') {
-      setCustomers((prev) => {
-        const index = prev.findIndex(
-          (c) =>
-            (c.email && user.email && c.email.toLowerCase() === user.email.toLowerCase()) ||
-            (c.phone && user.phone && c.phone.trim() === user.phone.trim()) ||
-            c.id === user.id
-        );
-        if (index > -1) {
-          const existing = prev[index];
-          if (
-            existing.name !== user.name ||
-            existing.points !== user.points ||
-            existing.phone !== user.phone ||
-            existing.address !== user.address
-          ) {
-            const updated = [...prev];
-            updated[index] = { ...existing, ...user };
-            return updated;
-          }
-          return prev;
-        } else {
-          const newCust = {
-            id: user.id || `USR-${Math.floor(10 + Math.random() * 90)}`,
-            name: user.name || user.email?.split('@')[0] || 'Khách hàng',
-            email: user.email || '',
-            phone: user.phone || '0912020101',
-            address: user.address || '123 Cách Mạng Tháng 8, P.7, Q.3, TP.HCM',
-            points: user.points !== undefined ? user.points : 300,
-            orderCount: user.orderCount || 0,
-            totalSpent: user.totalSpent || 0,
-            rank: user.rank || (user.points >= 200 ? 'VIP' : 'Thành viên'),
-            status: 'active',
-            joinedDate: new Date().toLocaleDateString('vi-VN'),
-            note: 'Tài khoản thành viên đăng nhập.',
-          };
-          return [newCust, ...prev];
-        }
-      });
-    }
-  }, [user]);
+  const [user, setUser] = useState(null);
+  const [isAuthChecking, setIsAuthChecking] = useState(() => Boolean(getAuthToken()));
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
 
-  // Search & Category Filters (Global state for synchronized browsing)
+  // Giỏ hàng hiện tại của phiên mua sắm trước khi checkout
+  const [cart, setCart] = useState(() => {
+    try {
+      const saved = sessionStorage.getItem('anvat_cart');
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  useEffect(() => {
+    try {
+      sessionStorage.setItem('anvat_cart', JSON.stringify(cart));
+    } catch {
+      // ignore
+    }
+  }, [cart]);
+
+  const [toast, setToast] = useState(null);
+  const showToast = useCallback((message, type = 'success') => {
+    setToast({ message, type });
+    setTimeout(() => {
+      setToast(null);
+    }, 3500);
+  }, []);
+
+  const loadAdminData = useCallback(async () => {
+    try {
+      const [custRes, logsRes] = await Promise.all([
+        api.customers.list(),
+        api.reports.auditLogs(150),
+      ]);
+      setCustomers(custRes.data || []);
+      setAuditLogs(logsRes.data || []);
+    } catch {
+      // Admin endpoints require admin token
+    }
+  }, []);
+
+  const refreshPublicData = useCallback(async () => {
+    setIsLoadingData(true);
+    setApiError('');
+    try {
+      const [prodRes, catRes, ordRes, vouchRes, promoRes, revRes] = await Promise.all([
+        api.products.list(),
+        api.products.categories(),
+        api.orders.list(),
+        api.vouchers.list(),
+        api.promotions.getAll(),
+        api.reviews.list(),
+      ]);
+      const loadedProds = prodRes.data || [];
+      setProducts(loadedProds);
+      setCategories(catRes.data || []);
+      setOrders(ordRes.data || []);
+      setVouchers(vouchRes.data || []);
+      setProductPromotions(promoRes.data?.productPromotions || []);
+      setInvoiceTiers(promoRes.data?.invoiceTiers || []);
+      setSingleUseCampaigns(promoRes.data?.singleUseCampaigns || []);
+      setReviews(revRes.data || []);
+
+      if (initialRoute.productId) {
+        const foundProd = loadedProds.find((p) => p.id === initialRoute.productId);
+        if (foundProd) setSelectedProduct(foundProd);
+      }
+    } catch (err) {
+      setApiError(
+        err.message || 'Không thể kết nối Backend API / MySQL. Vui lòng kiểm tra server!'
+      );
+    } finally {
+      setIsLoadingData(false);
+    }
+  }, [initialRoute.productId]);
+
+  // Khởi tạo dữ liệu & xác thực token song song ngay khi tải trang (tránh chớp màn hình đăng nhập khi F5)
+  useEffect(() => {
+    let mounted = true;
+    async function verifySession() {
+      const token = getAuthToken();
+      if (!token) {
+        if (mounted) setIsAuthChecking(false);
+        return;
+      }
+      try {
+        const profRes = await api.auth.profile();
+        if (profRes.user && mounted) {
+          setUser(profRes.user);
+          if (['admin', 'staff'].includes(profRes.user.role)) {
+            await loadAdminData();
+          }
+        }
+      } catch {
+        setAuthToken('');
+        if (mounted) setUser(null);
+      } finally {
+        if (mounted) setIsAuthChecking(false);
+      }
+    }
+
+    Promise.all([verifySession(), refreshPublicData()]);
+    return () => {
+      mounted = false;
+    };
+  }, [refreshPublicData, loadAdminData]);
+
+  // Bảo vệ chuyển hướng vào #admin
+  const setViewMode = useCallback(
+    (nextMode) => {
+      setViewModeState(nextMode);
+      if (nextMode === 'admin' && (!user || !['admin', 'staff'].includes(user.role))) {
+        showToast('Vui lòng đăng nhập bằng tài khoản Quản trị viên để vào #admin!', 'info');
+      }
+    },
+    [user, showToast]
+  );
+
+  // Search & Category Filters
   const [searchKeyword, setSearchKeyword] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('all');
 
-  // Last viewed product and source tab for "Tiếp tục mua sắm"
   const [lastViewedProduct, setLastViewedProduct] = useState(() => {
     try {
       const saved = sessionStorage.getItem('anvat_last_viewed_product');
-      if (saved) return JSON.parse(saved);
-    } catch (e) {}
-    return null;
+      return saved ? JSON.parse(saved) : null;
+    } catch {
+      return null;
+    }
   });
 
   const [lastViewedTab, setLastViewedTab] = useState(() => {
     try {
       return sessionStorage.getItem('anvat_last_viewed_tab') || 'menu';
-    } catch (e) {
+    } catch {
       return 'menu';
     }
   });
@@ -304,31 +252,19 @@ export function AppProvider({ children }) {
     setLastViewedProduct(product);
     try {
       sessionStorage.setItem('anvat_last_viewed_product', JSON.stringify(product));
-    } catch (e) {}
+    } catch {}
 
-    const targetTab = tab || (customerTab !== 'cart' && customerTab !== 'checkout' ? customerTab : 'menu');
+    const targetTab =
+      tab || (customerTab !== 'cart' && customerTab !== 'checkout' ? customerTab : 'menu');
     if (targetTab !== 'cart' && targetTab !== 'checkout') {
       setLastViewedTab(targetTab);
       try {
         sessionStorage.setItem('anvat_last_viewed_tab', targetTab);
-      } catch (e) {}
+      } catch {}
     }
   };
 
-  // Product Detail Modal
-  const [selectedProduct, setSelectedProduct] = useState(() => {
-    if (initialRoute.productId) {
-      try {
-        const saved = localStorage.getItem('anvat_products');
-        const list = saved ? JSON.parse(saved) : INITIAL_PRODUCTS;
-        return list.find((p) => p.id === initialRoute.productId) || null;
-      } catch (e) {
-        return INITIAL_PRODUCTS.find((p) => p.id === initialRoute.productId) || null;
-      }
-    }
-    return null;
-  });
-
+  const [selectedProduct, setSelectedProduct] = useState(null);
   const viewProductDetail = (product) => {
     setSelectedProduct(product);
     recordProductInteraction(product, 'product-detail');
@@ -336,22 +272,17 @@ export function AppProvider({ children }) {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  // GrabFood Quick Customization Modal State (Bấm vào dấu + mở tùy chọn setting món ăn / nước)
   const [customizingProduct, setCustomizingProduct] = useState(null);
-
   const openQuickCustomize = (product) => {
     setCustomizingProduct(product);
     recordProductInteraction(product, customerTab);
   };
+  const closeQuickCustomize = () => setCustomizingProduct(null);
 
-  const closeQuickCustomize = () => {
-    setCustomizingProduct(null);
-  };
+  const [isCartDrawerOpen, setIsCartDrawerOpen] = useState(false);
 
-  // Hàm Tiếp Tục Mua Sắm: Đóng giỏ hàng, chuyển về trang danh sách món, cuộn mượt và highlight sản phẩm vừa xem
   const continueShopping = (customTargetProduct = null) => {
     setIsCartDrawerOpen(false);
-
     const target =
       customTargetProduct ||
       lastViewedProduct ||
@@ -361,17 +292,14 @@ export function AppProvider({ children }) {
       setCustomerTab('menu');
       return;
     }
-
     recordProductInteraction(target);
 
-    // Xác định tab đích: nếu đang ở cart hoặc checkout hoặc product-detail, chuyển về trang danh sách (ưu tiên menu hoặc home)
     let destTab = customerTab;
     if (customerTab === 'cart' || customerTab === 'checkout' || customerTab === 'product-detail') {
-      destTab = (lastViewedTab === 'home' || lastViewedTab === 'menu') ? lastViewedTab : 'menu';
+      destTab = lastViewedTab === 'home' || lastViewedTab === 'menu' ? lastViewedTab : 'menu';
       setCustomerTab(destTab);
     }
 
-    // Đảm bảo không bị bộ lọc ẩn mất sản phẩm nếu đang ở menu
     if (destTab === 'menu') {
       if (selectedCategory !== 'all' && target.categoryId && selectedCategory !== target.categoryId) {
         setSelectedCategory(target.categoryId);
@@ -381,156 +309,107 @@ export function AppProvider({ children }) {
       }
     }
 
-    // Hàm tìm kiếm và cuộn tới sản phẩm, lặp lại thử vài lần nếu DOM chưa render xong
     const scrollToProduct = (attempts = 0) => {
-      const selector = `[data-product-id="${target.id}"]`;
-      const element = document.querySelector(selector) || document.getElementById(`product-card-${target.id}`);
-
+      const element =
+        document.querySelector(`[data-product-id="${target.id}"]`) ||
+        document.getElementById(`product-card-${target.id}`);
       if (element) {
         element.scrollIntoView({ behavior: 'smooth', block: 'center' });
         element.classList.remove('highlight-recent-product');
-        void element.offsetWidth; // trigger reflow
+        void element.offsetWidth;
         element.classList.add('highlight-recent-product');
-        setTimeout(() => {
-          element.classList.remove('highlight-recent-product');
-        }, 2500);
+        setTimeout(() => element.classList.remove('highlight-recent-product'), 2500);
       } else if (attempts < 6) {
         setTimeout(() => scrollToProduct(attempts + 1), 100);
       }
     };
-
-    setTimeout(() => {
-      scrollToProduct(0);
-    }, 100);
-
+    setTimeout(() => scrollToProduct(0), 100);
     showToast(`Đã quay lại sản phẩm vừa xem: "${target.name}"`, 'info');
   };
 
-  // Browser History & URL Hash Synchronization (Back / Forward Button & F5 Support)
+  // URL Hash Sync
   const isPopStateRef = useRef(false);
   const isInitialMountRef = useRef(true);
 
   const getHash = () => {
-    if (viewMode === 'admin') {
-      return `#admin-${adminTab || 'dashboard'}`;
-    }
-    if (customerTab === 'product-detail' && selectedProduct) {
-      return `#product-${selectedProduct.id}`;
-    }
-    if (customerTab === 'tracking') {
-      return activeTrackingId ? `#tracking?id=${activeTrackingId}` : '#tracking';
-    }
-    if (customerTab === 'home') {
-      return '#home';
-    }
+    if (viewMode === 'admin') return `#admin-${adminTab || 'dashboard'}`;
+    if (customerTab === 'product-detail' && selectedProduct) return `#product-${selectedProduct.id}`;
+    if (customerTab === 'tracking') return activeTrackingId ? `#tracking?id=${activeTrackingId}` : '#tracking';
+    if (customerTab === 'home') return '#home';
     return `#${customerTab}`;
   };
 
-  // Push history state whenever tab / product / tracking changes
   useEffect(() => {
     const targetHash = getHash();
-
-    // On initial mount: if URL already has a valid hash, do not overwrite with #home!
     if (isInitialMountRef.current) {
       isInitialMountRef.current = false;
       if (!window.location.hash || window.location.hash === '#') {
         window.history.replaceState(
-          {
-            viewMode,
-            customerTab,
-            adminTab,
-            selectedProductId: selectedProduct?.id,
-            activeTrackingId,
-          },
+          { viewMode, customerTab, adminTab, selectedProductId: selectedProduct?.id, activeTrackingId },
           '',
           '#home'
         );
       }
       return;
     }
-
     if (isPopStateRef.current) {
       isPopStateRef.current = false;
       return;
     }
-
     if (window.location.hash !== targetHash) {
       window.history.pushState(
-        {
-          viewMode,
-          customerTab,
-          adminTab,
-          selectedProductId: selectedProduct?.id,
-          activeTrackingId,
-        },
+        { viewMode, customerTab, adminTab, selectedProductId: selectedProduct?.id, activeTrackingId },
         '',
         targetHash
       );
     }
   }, [viewMode, customerTab, adminTab, selectedProduct, activeTrackingId]);
 
-  // Handle browser Back / Forward buttons (popstate event)
   useEffect(() => {
     const handlePopState = () => {
       isPopStateRef.current = true;
       const parsed = parseHashRoute(window.location.hash);
-      setViewMode(parsed.viewMode);
+      setViewModeState(parsed.viewMode);
       setAdminTab(parsed.adminTab);
       setCustomerTab(parsed.customerTab);
-      if (parsed.activeTrackingId) {
-        setActiveTrackingId(parsed.activeTrackingId);
-      }
+      if (parsed.activeTrackingId) setActiveTrackingId(parsed.activeTrackingId);
       if (parsed.productId) {
         const found = products.find((p) => p.id === parsed.productId);
-        if (found) {
-          setSelectedProduct(found);
-        }
+        if (found) setSelectedProduct(found);
       }
     };
-
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
   }, [products]);
 
-  // Mini Cart Drawer
-  const [isCartDrawerOpen, setIsCartDrawerOpen] = useState(false);
+  // Helper giá hiệu lực CTKM Theo Sản Phẩm
+  const getProductPromoPrice = useCallback(
+    (product) => getProductEffectivePricing(product, productPromotions),
+    [productPromotions]
+  );
 
-  // Toast notifications
-  const [toast, setToast] = useState(null);
-
-  const showToast = (message, type = 'success') => {
-    setToast({ message, type });
-    setTimeout(() => {
-      setToast(null);
-    }, 3500);
-  };
-
-  // Sync products and cart to localStorage
-  useEffect(() => {
-    localStorage.setItem('anvat_products', JSON.stringify(products));
-  }, [products]);
-
-  useEffect(() => {
-    localStorage.setItem('anvat_cart', JSON.stringify(cart));
-  }, [cart]);
-
-  useEffect(() => {
-    localStorage.setItem('anvat_orders', JSON.stringify(orders));
-  }, [orders]);
-
-  // Cart Operations
+  // Cart Operations (áp dụng giá CTKM sản phẩm)
   const addToCart = (product, spiceLevel = 'Cay vừa', quantity = 1, extraPrice = 0) => {
     if (product.stock <= 0) {
       showToast('Sản phẩm đã hết hàng trong kho!', 'error');
       return;
     }
 
-    const effectivePrice = (product.price || 0) + (Number(extraPrice) || 0);
-    const itemProduct = extraPrice > 0 ? { ...product, price: effectivePrice } : product;
+    const promoInfo = getProductPromoPrice(product);
+    const effectivePrice = promoInfo.effectivePrice + (Number(extraPrice) || 0);
+    const itemProduct = {
+      ...product,
+      basePrice: product.price,
+      price: effectivePrice,
+      promoTag: promoInfo.activePromo?.bannerTag || null,
+    };
 
     setCart((prevCart) => {
       const existingIndex = prevCart.findIndex(
-        (item) => item.product.id === product.id && item.spiceLevel === spiceLevel && item.product.price === effectivePrice
+        (item) =>
+          item.product.id === product.id &&
+          item.spiceLevel === spiceLevel &&
+          item.product.price === effectivePrice
       );
 
       if (existingIndex > -1) {
@@ -540,22 +419,25 @@ export function AppProvider({ children }) {
           showToast(`Chỉ còn ${product.stock} phần trong kho!`, 'error');
           return prevCart;
         }
-        updated[existingIndex].quantity = newQty;
+        updated[existingIndex] = { ...updated[existingIndex], quantity: newQty };
         return updated;
-      } else {
-        return [
-          ...prevCart,
-          {
-            cartItemId: `${product.id}-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
-            product: itemProduct,
-            spiceLevel,
-            quantity: Math.min(quantity, product.stock),
-          },
-        ];
       }
+      return [
+        ...prevCart,
+        {
+          cartItemId: `${product.id}-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+          product: itemProduct,
+          spiceLevel,
+          quantity: Math.min(quantity, product.stock),
+        },
+      ];
     });
 
-    showToast(`Đã thêm "${product.name}" vào giỏ hàng!`);
+    showToast(
+      promoInfo.activePromo
+        ? `Đã thêm "${product.name}" (Ưu đãi CTKM -${promoInfo.activePromo.discountValue}%) vào giỏ hàng!`
+        : `Đã thêm "${product.name}" vào giỏ hàng!`
+    );
     recordProductInteraction(product);
   };
 
@@ -564,7 +446,6 @@ export function AppProvider({ children }) {
       removeFromCart(cartItemId);
       return;
     }
-
     setCart((prevCart) =>
       prevCart.map((item) => {
         if (item.cartItemId === cartItemId) {
@@ -587,89 +468,66 @@ export function AppProvider({ children }) {
   const clearCart = () => {
     setCart([]);
     setAppliedVoucher(null);
+    setVoucherError('');
   };
 
-  // Calculations
+  // Calculations (ÁP DỤNG ĐÚNG CHIẾT KHẤU CTKM MỨC HÓA ĐƠN + VOUCHER VÀO cartTotal)
   const cartSubtotal = cart.reduce(
-    (sum, item) => sum + item.product.price * item.quantity,
+    (sum, item) => sum + (Number(item.product.price) || 0) * (Number(item.quantity) || 0),
     0
   );
+  const shippingFee = cartSubtotal > 0 ? (cartSubtotal >= 250000 ? 0 : 20000) : 0;
 
-  const calculateDiscount = () => {
-    if (!appliedVoucher) return 0;
-    if (cartSubtotal < appliedVoucher.minOrder) return 0;
+  const matchedInvoiceTier = getMatchedInvoiceTier(cartSubtotal, invoiceTiers);
+  const tierDiscountAmount = calculateTierDiscount(cartSubtotal, matchedInvoiceTier);
+
+  const calculateVoucherDiscount = () => {
+    if (!appliedVoucher) return { subtotalDisc: 0, shippingDisc: 0 };
+    if (cartSubtotal < (appliedVoucher.minOrder || 0)) return { subtotalDisc: 0, shippingDisc: 0 };
+    if (isVoucherExpired(appliedVoucher.expiry)) return { subtotalDisc: 0, shippingDisc: 0 };
 
     if (appliedVoucher.type === 'percent') {
-      const discount = (cartSubtotal * appliedVoucher.value) / 100;
-      return Math.min(discount, appliedVoucher.maxDiscount);
-    } else if (appliedVoucher.type === 'fixed') {
-      return Math.min(appliedVoucher.value, cartSubtotal);
-    } else if (appliedVoucher.type === 'shipping') {
-      return appliedVoucher.value;
+      const discount = Math.round((cartSubtotal * appliedVoucher.value) / 100);
+      return {
+        subtotalDisc: Math.min(discount, appliedVoucher.maxDiscount || cartSubtotal, cartSubtotal),
+        shippingDisc: 0,
+      };
     }
-    return 0;
+    if (appliedVoucher.type === 'shipping') {
+      return {
+        subtotalDisc: 0,
+        shippingDisc: Math.min(appliedVoucher.value, shippingFee),
+      };
+    }
+    return {
+      subtotalDisc: Math.min(appliedVoucher.value, cartSubtotal),
+      shippingDisc: 0,
+    };
   };
 
-  const discountAmount = calculateDiscount();
-  const shippingFee = cartSubtotal > 0 ? (cartSubtotal >= 250000 ? 0 : 20000) : 0;
+  const { subtotalDisc: voucherSubtotalDiscount, shippingDisc: voucherShippingDiscount } =
+    calculateVoucherDiscount();
+  const voucherDiscountAmount = voucherSubtotalDiscount + voucherShippingDiscount;
+  const totalSubtotalDiscount = Math.min(cartSubtotal, tierDiscountAmount + voucherSubtotalDiscount);
+  const discountAmount = totalSubtotalDiscount + voucherShippingDiscount;
   const cartTotal = Math.max(0, cartSubtotal + shippingFee - discountAmount);
 
-  // Voucher apply (Hỗ trợ cả voucher đại trà và voucher xài 1 lần 100 mã)
-  const applyVoucher = (code) => {
+  // Kiểm tra voucher qua API (check hạn dùng, trạng thái, lượt dùng, đơn tối thiểu)
+  const applyVoucher = async (code) => {
     setVoucherError('');
-    const cleanCode = code.trim().toUpperCase();
+    const cleanCode = String(code || '').trim().toUpperCase();
+    if (!cleanCode) return false;
 
-    // 1. Kiểm tra mã giảm giá đại trà
-    const found = vouchers.find((v) => v.code === cleanCode);
-    if (found) {
-      if (cartSubtotal < found.minOrder) {
-        setVoucherError(
-          `Đơn hàng chưa đạt mức tối thiểu ${found.minOrder.toLocaleString('vi-VN')}đ để áp dụng mã này!`
-        );
-        return false;
-      }
-      setAppliedVoucher(found);
-      showToast(`Áp dụng thành công mã ${found.code}!`);
+    try {
+      const res = await api.vouchers.check(cleanCode, cartSubtotal);
+      setAppliedVoucher(res.data);
+      showToast(`Áp dụng thành công mã ${res.data.code}!`);
       return true;
+    } catch (err) {
+      setVoucherError(err.message);
+      showToast(err.message, 'error');
+      return false;
     }
-
-    // 2. Kiểm tra Voucher xài 1 lần (Single-use Campaign)
-    for (const campaign of singleUseCampaigns) {
-      const singleVoucher = campaign.vouchers?.find((v) => v.code === cleanCode);
-      if (singleVoucher) {
-        if (singleVoucher.isUsed) {
-          setVoucherError(`Mã ${singleVoucher.code} đã được sử dụng! (Voucher này chỉ xài 1 lần)`);
-          return false;
-        }
-        if (cartSubtotal < singleVoucher.minOrder) {
-          setVoucherError(
-            `Đơn hàng chưa đạt mức tối thiểu ${singleVoucher.minOrder.toLocaleString('vi-VN')}đ để áp dụng mã này!`
-          );
-          return false;
-        }
-
-        const voucherObj = {
-          code: singleVoucher.code,
-          name: `${campaign.title} (-${singleVoucher.discountValue.toLocaleString('vi-VN')}đ)`,
-          type: 'fixed',
-          value: singleVoucher.discountValue,
-          minOrder: singleVoucher.minOrder,
-          maxDiscount: singleVoucher.discountValue,
-          expiry: singleVoucher.expiresAt,
-          description: 'Mã voucher tri ân độc quyền dùng 1 lần',
-          isSingleUse: true,
-          campaignId: campaign.id,
-          singleVoucherId: singleVoucher.id,
-        };
-
-        setAppliedVoucher(voucherObj);
-        showToast(`Áp dụng thành công voucher xài 1 lần ${singleVoucher.code}!`);
-        return true;
-      }
-    }
-
-    setVoucherError('Mã giảm giá không tồn tại hoặc đã hết hạn!');
-    return false;
   };
 
   const removeVoucher = () => {
@@ -678,652 +536,480 @@ export function AppProvider({ children }) {
     showToast('Đã hủy áp dụng voucher.', 'info');
   };
 
-  // Order Operations
-  const createOrder = (orderData) => {
-    const orderCode = `AV-${Math.floor(10000 + Math.random() * 90000)}`;
-    const now = new Date();
-    const formattedDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-
-    const newOrder = {
-      id: orderCode,
-      userId: user?.id || 'GUEST',
-      customerName: orderData.customerName || user?.name || 'Khách vãng lai',
-      customerPhone: orderData.customerPhone || user?.phone || '',
-      shippingAddress: orderData.shippingAddress || user?.address || '',
-      orderDate: formattedDate,
-      status: 'pending',
-      paymentMethod: orderData.paymentMethod || 'vietqr',
-      paymentStatus: orderData.paymentMethod === 'cod' ? 'unpaid' : 'paid',
-      shippingFee,
-      discountAmount,
-      voucherCode: appliedVoucher ? appliedVoucher.code : null,
-      totalAmount: cartTotal,
-      note: orderData.note || '',
-      items: cart.map((item) => ({
-        id: item.product.id,
-        name: item.product.name,
-        price: item.product.price,
-        quantity: item.quantity,
-        spiceLevel: item.spiceLevel,
-        image: item.product.image,
-      })),
-    };
-
-    // Deduct stock
-    setProducts((prev) =>
-      prev.map((p) => {
-        const cartItem = cart.find((c) => c.product.id === p.id);
-        if (cartItem) {
-          const newStock = Math.max(0, p.stock - cartItem.quantity);
-          const newSold = (p.soldCount || 0) + cartItem.quantity;
-          return { ...p, stock: newStock, soldCount: newSold };
-        }
-        return p;
-      })
-    );
-
-    // Save order
-    setOrders((prev) => [newOrder, ...prev]);
-    setActiveTrackingId(orderCode);
-
-    // Nếu áp dụng Voucher xài 1 lần, đánh dấu mã đó đã được sử dụng
-    if (appliedVoucher?.isSingleUse && appliedVoucher.campaignId) {
-      setSingleUseCampaigns((prev) =>
-        prev.map((c) => {
-          if (c.id === appliedVoucher.campaignId) {
-            const updatedVouchers = c.vouchers.map((v) => {
-              if (v.code === appliedVoucher.code) {
-                return {
-                  ...v,
-                  isUsed: true,
-                  usedBy: `${newOrder.customerName} (${user?.id || 'GUEST'})`,
-                  usedAt: formattedDate,
-                  orderId: orderCode,
-                };
-              }
-              return v;
-            });
-            const usedCount = updatedVouchers.filter((v) => v.isUsed).length;
-            return { ...c, vouchers: updatedVouchers, usedCount };
-          }
-          return c;
-        })
-      );
-    }
-
-    // Update customer stats
-    if (user && user.role !== 'admin') {
-      setCustomers((prev) =>
-        prev.map((c) => {
-          if (c.id === user.id || (c.email && user.email && c.email.toLowerCase() === user.email.toLowerCase())) {
-            const nextOrderCount = (c.orderCount || 0) + 1;
-            const nextTotalSpent = (c.totalSpent || 0) + cartTotal;
-            const nextRank = nextTotalSpent >= 500000 ? 'Kim Cương' : nextTotalSpent >= 200000 ? 'VIP' : 'Thành viên';
-            return {
-              ...c,
-              orderCount: nextOrderCount,
-              totalSpent: nextTotalSpent,
-              rank: nextRank,
-            };
-          }
-          return c;
-        })
-      );
-    }
-
-    // Add Audit Log
-    addAuditLog('Tạo đơn hàng mới', `Khách hàng đặt đơn ${orderCode} - Tổng: ${cartTotal.toLocaleString('vi-VN')}đ`);
-
-    // Reset cart
-    clearCart();
-
-    // Trigger celebratory confetti effect
+  // Order Operations (Gọi API Backend -> Transaction MySQL)
+  const createOrder = async (orderData) => {
     try {
-      confetti({
-        particleCount: 100,
-        spread: 70,
-        origin: { y: 0.6 },
+      const res = await api.orders.create({
+        customerName: orderData.customerName || user?.name || 'Khách vãng lai',
+        customerPhone: orderData.customerPhone || user?.phone || '',
+        shippingAddress: orderData.shippingAddress || user?.address || '',
+        paymentMethod: orderData.paymentMethod || 'vietqr',
+        voucherCode: appliedVoucher ? appliedVoucher.code : null,
+        note: orderData.note || '',
+        userId: user?.id || null,
+        items: cart.map((item) => ({
+          id: item.product.id,
+          name: item.product.name,
+          price: item.product.price,
+          quantity: item.quantity,
+          spiceLevel: item.spiceLevel,
+          image: item.product.image,
+        })),
       });
-    } catch (e) {
-      // ignore
+
+      const createdOrder = res.data;
+      setOrders((prev) => [createdOrder, ...prev]);
+      setActiveTrackingId(createdOrder.id);
+
+      // Đồng bộ lại tồn kho sản phẩm, CTKM, khách hàng & nhật ký từ DB
+      await refreshPublicData();
+      if (user && ['admin', 'staff'].includes(user.role)) {
+        await loadAdminData();
+      } else if (user) {
+        try {
+          const prof = await api.auth.profile();
+          if (prof.user) setUser(prof.user);
+        } catch {}
+      }
+
+      clearCart();
+      try {
+        confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 } });
+      } catch {}
+
+      showToast(`Đặt hàng thành công! Mã đơn: ${createdOrder.id}`);
+      setCustomerTab('tracking');
+      return createdOrder.id;
+    } catch (err) {
+      showToast(err.message || 'Đặt hàng thất bại!', 'error');
+      return null;
     }
-
-    showToast(`Đặt hàng thành công! Mã đơn: ${orderCode}`);
-    setCustomerTab('tracking');
-    return orderCode;
   };
 
-  const updateOrderStatus = (orderId, newStatus) => {
-    setOrders((prev) =>
-      prev.map((ord) => {
-        if (ord.id === orderId) {
-          return {
-            ...ord,
-            status: newStatus,
-            paymentStatus: newStatus === 'completed' ? 'paid' : ord.paymentStatus,
-          };
-        }
-        return ord;
-      })
-    );
-
-    addAuditLog(
-      'Cập nhật trạng thái đơn',
-      `Đơn ${orderId} chuyển sang: ${newStatus.toUpperCase()}`
-    );
-    showToast(`Cập nhật đơn hàng ${orderId} sang trạng thái "${newStatus}"!`);
-  };
-
-  const cancelOrder = (orderId, reason = 'Khách yêu cầu hủy') => {
-    setOrders((prev) =>
-      prev.map((ord) => {
-        if (ord.id === orderId) {
-          return { ...ord, status: 'cancelled', note: `${ord.note} (Lý do hủy: ${reason})` };
-        }
-        return ord;
-      })
-    );
-    addAuditLog('Hủy đơn hàng', `Đơn ${orderId} bị hủy - Lý do: ${reason}`);
-    showToast(`Đã hủy đơn hàng ${orderId}!`, 'info');
-  };
-
-  // Customer Management (Admin)
-  const addCustomer = (customerData) => {
-    const newCust = {
-      id: `USR-${Math.floor(10 + Math.random() * 90)}`,
-      ...customerData,
-      points: Number(customerData.points) || 0,
-      orderCount: 0,
-      totalSpent: 0,
-      status: 'active',
-      joinedDate: new Date().toLocaleDateString('vi-VN'),
-    };
-    setCustomers((prev) => [newCust, ...prev]);
-    addAuditLog('Thêm khách hàng', `Tạo tài khoản khách hàng mới: ${newCust.name} (${newCust.phone})`);
-    showToast(`Đã thêm khách hàng "${newCust.name}" thành công!`);
-  };
-
-  const updateCustomer = (id, customerData) => {
-    setCustomers((prev) =>
-      prev.map((c) => (c.id === id ? { ...c, ...customerData } : c))
-    );
-    // If updating current logged in user
-    if (user && user.id === id) {
-      setUser((prev) => ({ ...prev, ...customerData }));
+  const updateOrderStatus = async (orderId, newStatus) => {
+    try {
+      const res = await api.orders.updateStatus(orderId, { status: newStatus });
+      setOrders((prev) => prev.map((o) => (o.id === res.data.id ? res.data : o)));
+      if (newStatus === 'cancelled') {
+        const prodRes = await api.products.list();
+        setProducts(prodRes.data || []);
+        showToast(`Đã hủy đơn ${orderId} và hoàn tồn kho!`);
+      } else {
+        showToast(`Cập nhật đơn ${orderId} sang trạng thái "${newStatus}"!`);
+      }
+      await loadAdminData();
+    } catch (err) {
+      showToast(err.message, 'error');
     }
-    addAuditLog('Cập nhật khách hàng', `Sửa thông tin khách hàng ID #${id}`);
-    showToast('Cập nhật thông tin khách hàng thành công!');
   };
 
-  const toggleCustomerStatus = (id) => {
-    setCustomers((prev) =>
-      prev.map((c) => {
-        if (c.id === id) {
-          const nextStatus = c.status === 'blocked' ? 'active' : 'blocked';
-          addAuditLog('Đổi trạng thái khách', `Khách hàng ${c.name} chuyển sang: ${nextStatus}`);
-          showToast(`Đã ${nextStatus === 'blocked' ? 'khóa' : 'mở khóa'} tài khoản ${c.name}!`, nextStatus === 'blocked' ? 'error' : 'success');
-          return { ...c, status: nextStatus };
-        }
-        return c;
-      })
-    );
-  };
-
-  const adjustCustomerPoints = (id, diff, reason) => {
-    setCustomers((prev) =>
-      prev.map((c) => {
-        if (c.id === id) {
-          const newPts = Math.max(0, (c.points || 0) + diff);
-          return { ...c, points: newPts };
-        }
-        return c;
-      })
-    );
-    if (user && user.id === id) {
-      setUser((prev) => ({ ...prev, points: Math.max(0, (prev.points || 0) + diff) }));
+  const cancelOrder = async (orderId, reason = 'Khách yêu cầu hủy') => {
+    try {
+      const res = await api.orders.cancel(orderId, reason);
+      setOrders((prev) => prev.map((o) => (o.id === res.data.id ? res.data : o)));
+      const prodRes = await api.products.list();
+      setProducts(prodRes.data || []);
+      if (user && ['admin', 'staff'].includes(user.role)) {
+        await loadAdminData();
+      }
+      showToast(`Đã hủy đơn hàng ${orderId} và hoàn kho thành công!`, 'info');
+    } catch (err) {
+      showToast(err.message, 'error');
     }
-    addAuditLog('Điều chỉnh điểm thưởng', `Khách ID #${id} ${diff > 0 ? '+' : ''}${diff} Xu - Lý do: ${reason}`);
-    showToast(`Đã ${diff > 0 ? 'cộng' : 'trừ'} ${Math.abs(diff)} Xu thành công!`);
   };
 
-  const deleteCustomer = (id) => {
-    const target = customers.find((c) => c.id === id);
-    setCustomers((prev) => prev.filter((c) => c.id !== id));
-    addAuditLog('Xóa khách hàng', `Xóa tài khoản khách ${target?.name || id}`);
-    showToast('Đã xóa tài khoản khách hàng khỏi hệ thống!', 'info');
-  };
-
-  // Product Management (Admin)
-  const addProduct = (newProd) => {
-    const id = `AV-${Date.now().toString().slice(-4)}`;
-    const fullProd = {
-      ...newProd,
-      id,
-      rating: 5.0,
-      reviewCount: 0,
-      soldCount: 0,
-      status: 'available',
-      isNew: newProd.isNew !== undefined ? newProd.isNew : true,
-      createdAt: new Date().toISOString(),
-    };
-    setProducts((prev) => [fullProd, ...prev]);
-    addAuditLog('Thêm món mới', `Thêm "${fullProd.name}" vào thực đơn`);
-    showToast(`Thêm món "${fullProd.name}" thành công!`);
-  };
-
-  const updateProduct = (updatedProd) => {
-    setProducts((prev) =>
-      prev.map((p) => (p.id === updatedProd.id ? { ...p, ...updatedProd } : p))
-    );
-    addAuditLog('Cập nhật món', `Cập nhật thông tin món ${updatedProd.name} (${updatedProd.id})`);
-    showToast(`Đã cập nhật món "${updatedProd.name}"!`);
-  };
-
-  const deleteProduct = (productId) => {
-    const target = products.find((p) => p.id === productId);
-    setProducts((prev) => prev.filter((p) => p.id !== productId));
-    addAuditLog('Xóa món', `Xóa món ${target?.name || productId} khỏi hệ thống`);
-    showToast('Đã xóa món ăn khỏi thực đơn!', 'info');
-  };
-
-  const toggleProductStatus = (productId) => {
-    setProducts((prev) =>
-      prev.map((p) => {
-        if (p.id === productId) {
-          const nextStatus = p.status === 'available' ? 'out_of_stock' : 'available';
-          addAuditLog('Đổi trạng thái món', `${p.name} chuyển sang: ${nextStatus}`);
-          return { ...p, status: nextStatus };
-        }
-        return p;
-      })
-    );
-  };
-
-  // Voucher Management (Admin)
-  const addVoucher = (newVoucher) => {
-    setVouchers((prev) => [newVoucher, ...prev]);
-    addAuditLog('Tạo Voucher mới', `Tạo voucher ${newVoucher.code} - Giảm ${newVoucher.value}`);
-    showToast(`Đã phát hành mã ${newVoucher.code}!`);
-  };
-
-  const deleteVoucher = (code) => {
-    setVouchers((prev) => prev.filter((v) => v.code !== code));
-    addAuditLog('Xóa Voucher', `Xóa voucher ${code}`);
-    showToast(`Đã xóa voucher ${code}!`, 'info');
-  };
-
-  // 1. Quản lý CTKM Theo Sản Phẩm (Noel, Flash Sale...)
-  const addProductPromotion = (promo) => {
-    const newPromo = {
-      id: `CTKM-SP-${Date.now()}`,
-      status: 'active',
-      badgeColor: 'from-orange-500 to-red-600',
-      totalBudget: 10000000,
-      usedBudget: 0,
-      ...promo,
-    };
-    setProductPromotions((prev) => [newPromo, ...prev]);
-    addAuditLog('Tạo CTKM Theo SP', `Tạo CTKM "${newPromo.name}" từ ${newPromo.startDate} đến ${newPromo.endDate}`);
-    showToast(`Tạo thành công CTKM "${newPromo.name}"!`);
-  };
-
-  const updateProductPromotion = (promoId, updatedData) => {
-    setProductPromotions((prev) =>
-      prev.map((p) => (p.id === promoId ? { ...p, ...updatedData } : p))
-    );
-    addAuditLog('Cập nhật CTKM Theo SP', `Cập nhật CTKM ${promoId}`);
-    showToast('Đã cập nhật thông tin chương trình khuyến mãi!');
-  };
-
-  const deleteProductPromotion = (promoId) => {
-    const target = productPromotions.find((p) => p.id === promoId);
-    setProductPromotions((prev) => prev.filter((p) => p.id !== promoId));
-    addAuditLog('Xóa CTKM Theo SP', `Xóa CTKM "${target?.name || promoId}"`);
-    showToast('Đã xóa chương trình khuyến mãi theo sản phẩm!', 'info');
-  };
-
-  const toggleProductPromotionStatus = (promoId) => {
-    setProductPromotions((prev) =>
-      prev.map((p) => {
-        if (p.id === promoId) {
-          const nextStatus = p.status === 'active' ? 'paused' : 'active';
-          addAuditLog('Đổi trạng thái CTKM', `CTKM "${p.name}" đổi trạng thái: ${nextStatus}`);
-          return { ...p, status: nextStatus };
-        }
-        return p;
-      })
-    );
-  };
-
-  const toggleProductInPromotion = (promoId, productId) => {
-    setProductPromotions((prev) =>
-      prev.map((p) => {
-        if (p.id === promoId) {
-          const list = p.appliedProductIds || [];
-          const exists = list.includes(productId);
-          const updated = exists ? list.filter((id) => id !== productId) : [...list, productId];
-          return { ...p, appliedProductIds: updated };
-        }
-        return p;
-      })
-    );
-  };
-
-  // 2. Quản lý CTKM Theo Mức Hóa Đơn (3 Mức 200k, 500k, 1Tr)
-  const updateInvoiceTier = (tierId, updatedData) => {
-    setInvoiceTiers((prev) =>
-      prev.map((t) => (t.id === tierId ? { ...t, ...updatedData } : t))
-    );
-    addAuditLog('Cập nhật mức hóa đơn', `Cập nhật mức ${tierId}`);
-    showToast('Đã lưu cấu hình mức hóa đơn giảm giá!');
-  };
-
-  const toggleInvoiceTier = (tierId) => {
-    setInvoiceTiers((prev) =>
-      prev.map((t) => {
-        if (t.id === tierId) {
-          const nextActive = !t.active;
-          addAuditLog('Đổi trạng thái mức hóa đơn', `${t.title} ${nextActive ? 'Kích hoạt' : 'Tạm ngưng'}`);
-          return { ...t, active: nextActive };
-        }
-        return p;
-      })
-    );
-  };
-
-  // 3. Quản lý CTKM Voucher Xài 1 Lần (100 Voucher trong 30 ngày)
-  const createSingleUseCampaign = ({
-    title,
-    prefix = 'V1X',
-    totalCount = 100,
-    validDays = 30,
-    discountValue = 30000,
-    minOrder = 100000,
-    description = '',
-  }) => {
-    const count = Number(totalCount) || 100;
-    const days = Number(validDays) || 30;
-    const cleanPrefix = (prefix || 'V1X').trim().toUpperCase();
-
-    const now = new Date();
-    const startDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-    const expDateObj = new Date(now.getTime() + days * 24 * 60 * 60 * 1000);
-    const expiryDate = `${expDateObj.getFullYear()}-${String(expDateObj.getMonth() + 1).padStart(2, '0')}-${String(expDateObj.getDate()).padStart(2, '0')}`;
-
-    const newVouchers = [];
-    for (let i = 1; i <= count; i++) {
-      const codeSuffix = String(i).padStart(3, '0');
-      newVouchers.push({
-        id: `${cleanPrefix}-${codeSuffix}`,
-        code: `${cleanPrefix}-${codeSuffix}`,
-        discountValue: Number(discountValue),
-        minOrder: Number(minOrder),
-        isUsed: false,
-        usedBy: null,
-        usedAt: null,
-        orderId: null,
-        createdAt: startDate,
-        expiresAt: expiryDate,
-      });
+  const reviewOrder = async (orderId, rating, comment) => {
+    try {
+      const res = await api.orders.reviewOrder(orderId, { rating, comment });
+      setOrders((prev) => prev.map((o) => (o.id === res.data.id ? res.data : o)));
+      const revRes = await api.reviews.list();
+      setReviews(revRes.data || []);
+      if (user) {
+        try {
+          const prof = await api.auth.profile();
+          if (prof.user) setUser(prof.user);
+        } catch {}
+      }
+      try {
+        confetti({ particleCount: 90, spread: 70, origin: { y: 0.6 } });
+      } catch {}
+      showToast('Đã gửi đánh giá thành công! Bạn nhận được +20 Xu ĂnVặt.');
+    } catch (err) {
+      showToast(err.message, 'error');
     }
-
-    const newCampaign = {
-      id: `CAMPAIGN-${Date.now()}`,
-      title: title.trim() || `Đợt ${count} Voucher Dùng 1 Lần (${days} ngày)`,
-      prefix: cleanPrefix,
-      totalCount: count,
-      validDays: days,
-      startDate,
-      expiryDate,
-      discountValue: Number(discountValue),
-      minOrder: Number(minOrder),
-      description: description.trim() || `Phát hành ${count} voucher dùng 1 lần trong ${days} ngày.`,
-      status: 'active',
-      vouchers: newVouchers,
-    };
-
-    setSingleUseCampaigns((prev) => [newCampaign, ...prev]);
-    addAuditLog(
-      'Phát hành Voucher 1 lần',
-      `Tạo chiến dịch "${newCampaign.title}" với ${count} mã voucher (Hạn ${days} ngày)`
-    );
-    showToast(`Đã phát hành đợt ${count} voucher dùng 1 lần thành công!`);
   };
 
-  const deleteSingleUseCampaign = (campaignId) => {
-    const target = singleUseCampaigns.find((c) => c.id === campaignId);
-    setSingleUseCampaigns((prev) => prev.filter((c) => c.id !== campaignId));
-    addAuditLog('Xóa đợt voucher 1 lần', `Xóa chiến dịch "${target?.title || campaignId}"`);
-    showToast('Đã xóa chiến dịch voucher 1 lần!', 'info');
+  // Customer Management (Admin -> API)
+  const addCustomer = async (customerData) => {
+    try {
+      const res = await api.customers.create(customerData);
+      setCustomers((prev) => [res.data, ...prev]);
+      await loadAdminData();
+      showToast(`Đã thêm khách hàng "${res.data.name}" thành công!`);
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
   };
 
-  const toggleSingleUseVoucher = (campaignId, code) => {
-    setSingleUseCampaigns((prev) =>
-      prev.map((c) => {
-        if (c.id === campaignId) {
-          const updated = c.vouchers.map((v) => {
-            if (v.code === code) {
-              const nextUsed = !v.isUsed;
-              return {
-                ...v,
-                isUsed: nextUsed,
-                usedBy: nextUsed ? 'Admin kích hoạt kiểm thử' : null,
-                usedAt: nextUsed ? new Date().toLocaleString('vi-VN') : null,
-              };
-            }
-            return v;
-          });
-          const usedCount = updated.filter((v) => v.isUsed).length;
-          return { ...c, vouchers: updated, usedCount };
-        }
-        return c;
-      })
-    );
+  const updateCustomer = async (id, customerData) => {
+    try {
+      const res = await api.customers.update(id, customerData);
+      setCustomers((prev) => prev.map((c) => (c.id === id ? res.data : c)));
+      if (user && user.id === id) setUser(res.data);
+      await loadAdminData();
+      showToast('Cập nhật thông tin khách hàng thành công!');
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  };
+
+  const toggleCustomerStatus = async (id) => {
+    try {
+      const res = await api.customers.toggleStatus(id);
+      setCustomers((prev) => prev.map((c) => (c.id === id ? res.data : c)));
+      await loadAdminData();
+      showToast(
+        `Đã ${res.data.status === 'blocked' ? 'khóa' : 'mở khóa'} tài khoản ${res.data.name}!`,
+        res.data.status === 'blocked' ? 'error' : 'success'
+      );
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  };
+
+  const adjustCustomerPoints = async (id, diff, reason) => {
+    try {
+      const res = await api.customers.adjustPoints(id, { diff, reason });
+      setCustomers((prev) => prev.map((c) => (c.id === id ? res.data : c)));
+      if (user && user.id === id) setUser(res.data);
+      await loadAdminData();
+      showToast(`Đã ${diff > 0 ? 'cộng' : 'trừ'} ${Math.abs(diff)} Xu thành công!`);
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  };
+
+  const deleteCustomer = async (id) => {
+    try {
+      await api.customers.remove(id);
+      setCustomers((prev) => prev.filter((c) => c.id !== id));
+      await loadAdminData();
+      showToast('Đã xóa tài khoản khách hàng khỏi hệ thống!', 'info');
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  };
+
+  // Product Management (Admin -> API)
+  const addProduct = async (newProd) => {
+    try {
+      const res = await api.products.create(newProd);
+      setProducts((prev) => [res.data, ...prev]);
+      await loadAdminData();
+      showToast(`Thêm món "${res.data.name}" thành công!`);
+      return res.data;
+    } catch (err) {
+      showToast(err.message, 'error');
+      throw err;
+    }
+  };
+
+  const importProductsFromExcel = async (excelRows) => {
+    try {
+      const res = await api.products.importBulk(excelRows);
+      const prodRes = await api.products.list();
+      setProducts(prodRes.data || []);
+      await loadAdminData();
+      showToast(res.message || `Đã import ${res.count} món ăn vào CSDL!`, 'success');
+      return res.data;
+    } catch (err) {
+      showToast(err.message || 'Lỗi import Excel vào CSDL', 'error');
+      throw err;
+    }
+  };
+
+  const updateProduct = async (updatedProd) => {
+    try {
+      const res = await api.products.update(updatedProd.id, updatedProd);
+      setProducts((prev) => prev.map((p) => (p.id === updatedProd.id ? res.data : p)));
+      await loadAdminData();
+      showToast(`Đã cập nhật món "${res.data.name}"!`);
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  };
+
+  const deleteProduct = async (productId) => {
+    try {
+      await api.products.remove(productId);
+      setProducts((prev) => prev.filter((p) => p.id !== productId));
+      await loadAdminData();
+      showToast('Đã xóa món ăn khỏi thực đơn!', 'info');
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  };
+
+  const toggleProductStatus = async (productId) => {
+    try {
+      const res = await api.products.toggleStatus(productId);
+      setProducts((prev) => prev.map((p) => (p.id === productId ? res.data : p)));
+      await loadAdminData();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  };
+
+  // Voucher & CTKM Management (API)
+  const syncPromotions = async () => {
+    const promoRes = await api.promotions.getAll();
+    setProductPromotions(promoRes.data?.productPromotions || []);
+    setInvoiceTiers(promoRes.data?.invoiceTiers || []);
+    setSingleUseCampaigns(promoRes.data?.singleUseCampaigns || []);
+  };
+
+  const addVoucher = async (newVoucher) => {
+    try {
+      const res = await api.vouchers.create(newVoucher);
+      setVouchers((prev) => [res.data, ...prev]);
+      await loadAdminData();
+      showToast(`Đã phát hành mã ${res.data.code}!`);
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  };
+
+  const deleteVoucher = async (code) => {
+    try {
+      await api.vouchers.remove(code);
+      setVouchers((prev) => prev.filter((v) => v.code !== code));
+      await loadAdminData();
+      showToast(`Đã xóa voucher ${code}!`, 'info');
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  };
+
+  const addProductPromotion = async (promo) => {
+    try {
+      await api.promotions.addProductPromo(promo);
+      await syncPromotions();
+      await loadAdminData();
+      showToast(`Tạo thành công CTKM "${promo.name}"!`);
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  };
+
+  const updateProductPromotion = async (promoId, updatedData) => {
+    try {
+      await api.promotions.updateProductPromo(promoId, updatedData);
+      await syncPromotions();
+      showToast('Đã cập nhật thông tin chương trình khuyến mãi!');
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  };
+
+  const deleteProductPromotion = async (promoId) => {
+    try {
+      await api.promotions.deleteProductPromo(promoId);
+      await syncPromotions();
+      showToast('Đã xóa chương trình khuyến mãi theo sản phẩm!', 'info');
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  };
+
+  const toggleProductPromotionStatus = async (promoId) => {
+    try {
+      await api.promotions.toggleProductPromoStatus(promoId);
+      await syncPromotions();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  };
+
+  const toggleProductInPromotion = async (promoId, productId) => {
+    try {
+      await api.promotions.toggleProductInPromo(promoId, productId);
+      await syncPromotions();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  };
+
+  const updateInvoiceTier = async (tierId, updatedData) => {
+    try {
+      const res = await api.promotions.updateInvoiceTier(tierId, updatedData);
+      setInvoiceTiers((prev) => prev.map((t) => (t.id === tierId ? res.data : t)));
+      showToast('Đã lưu cấu hình mức hóa đơn giảm giá!');
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  };
+
+  // ĐÃ SỬA BUG CRASH `return p;` -> `return t;` & kết nối API
+  const toggleInvoiceTier = async (tierId) => {
+    try {
+      const res = await api.promotions.toggleInvoiceTier(tierId);
+      setInvoiceTiers((prev) =>
+        prev.map((t) => {
+          if (t.id === tierId) {
+            return res.data;
+          }
+          return t;
+        })
+      );
+      showToast(
+        `${res.data.title} đã chuyển sang: ${res.data.active ? 'Kích hoạt' : 'Tạm ngưng'}`
+      );
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  };
+
+  const createSingleUseCampaign = async (payload) => {
+    try {
+      const res = await api.promotions.createSingleUseCampaign(payload);
+      await syncPromotions();
+      await loadAdminData();
+      showToast(`Đã phát hành đợt ${res.data.totalCount} voucher dùng 1 lần thành công!`);
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  };
+
+  const deleteSingleUseCampaign = async (campaignId) => {
+    try {
+      await api.promotions.deleteSingleUseCampaign(campaignId);
+      await syncPromotions();
+      showToast('Đã xóa chiến dịch voucher 1 lần!', 'info');
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  };
+
+  const toggleSingleUseVoucher = async (campaignId, code) => {
+    try {
+      await api.promotions.toggleSingleUseVoucher(campaignId, code);
+      await syncPromotions();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
   };
 
   // Reviews
-  const addReview = (reviewData) => {
-    const newRev = {
-      id: Date.now(),
-      ...reviewData,
-      date: new Date().toLocaleDateString('vi-VN'),
-    };
-    setReviews((prev) => [newRev, ...prev]);
-    setUser((prev) => ({ ...prev, points: (prev.points || 0) + 20 }));
-    showToast('Cảm ơn bạn đã gửi đánh giá! (+20 Xu tích lũy)');
-  };
-
-  const reviewOrder = (orderId, rating, comment) => {
-    const numRating = Number(rating) || 5;
-    const cleanComment = (comment || '').trim() || 'Món ăn rất ngon, hương vị chuẩn quán, đóng gói cẩn thận!';
-    const orderIdStr = String(orderId || '').trim();
-
-    // 1. Update orders in state and localStorage
-    setOrders((prev) => {
-      const updated = prev.map((ord) => {
-        if (ord.id && ord.id.toUpperCase() === orderIdStr.toUpperCase()) {
-          return {
-            ...ord,
-            reviewed: true,
-            rating: numRating,
-            reviewComment: cleanComment,
-            reviewedAt: new Date().toLocaleDateString('vi-VN'),
-          };
-        }
-        return ord;
-      });
-      localStorage.setItem('anvat_orders', JSON.stringify(updated));
-      return updated;
-    });
-
-    // 2. Save reviews for each item in the order
-    const targetOrder = orders.find(
-      (o) => o.id && o.id.toUpperCase() === orderIdStr.toUpperCase()
-    );
-
-    if (targetOrder?.items && targetOrder.items.length > 0) {
-      const newItemsReviews = targetOrder.items.map((item, idx) => ({
-        id: Date.now() + idx,
-        productId: item.id || item.productId,
-        productName: item.name,
-        userName: targetOrder.customerName || user?.name || 'Khách hàng',
-        rating: numRating,
-        comment: cleanComment,
-        spiceLevel: item.spiceLevel || 'Chuẩn vị',
-        date: new Date().toLocaleDateString('vi-VN'),
-      }));
-      setReviews((prev) => [...newItemsReviews, ...prev]);
-    }
-
-    // 3. Award loyalty points (+20 xu)
-    if (user) {
-      setUser((prev) => (prev ? { ...prev, points: (prev.points || 0) + 20 } : prev));
-    }
-    setCustomers((prev) =>
-      prev.map((c) => {
-        if (
-          (user && c.id === user.id) ||
-          (targetOrder && c.phone === targetOrder.customerPhone)
-        ) {
-          return { ...c, points: (c.points || 0) + 20 };
-        }
-        return c;
-      })
-    );
-
-    addAuditLog('Khách đánh giá đơn hàng', `Đơn #${orderIdStr} được đánh giá ${numRating} sao: "${cleanComment}"`);
-
+  const addReview = async (reviewData) => {
     try {
-      confetti({
-        particleCount: 90,
-        spread: 70,
-        origin: { y: 0.6 },
-      });
-    } catch (e) {}
-
-    showToast('Đã gửi đánh giá thành công! Bạn nhận được +20 Xu ĂnVặt.');
-  };
-
-  const replyReview = (reviewId, replyText) => {
-    const cleanText = (replyText || '').trim();
-    if (!cleanText) {
-      showToast('Vui lòng nhập nội dung phản hồi!', 'error');
-      return;
-    }
-
-    const replyDate = new Date().toLocaleDateString('vi-VN');
-    setReviews((prev) => {
-      const updated = prev.map((r) => {
-        if (r.id === reviewId) {
-          return {
-            ...r,
-            reply: cleanText,
-            replyDate,
-            repliedBy: 'ĂnVặtPro (Chủ quán)',
-          };
-        }
-        return r;
-      });
-      localStorage.setItem('anvat_reviews', JSON.stringify(updated));
-      return updated;
-    });
-
-    addAuditLog('Phản hồi đánh giá', `Chủ quán trả lời đánh giá #${reviewId}: "${cleanText}"`);
-    showToast('Đã gửi phản hồi thành công đến thực khách!');
-  };
-
-  const hideReview = (reviewId) => {
-    setReviews((prev) => prev.filter((r) => r.id !== reviewId));
-    addAuditLog('Ẩn đánh giá', `Admin ẩn đánh giá ID #${reviewId} do vi phạm chính sách`);
-    showToast('Đã ẩn đánh giá vi phạm!', 'info');
-  };
-
-  // Audit Log
-  const addAuditLog = (action, detail) => {
-    const now = new Date();
-    const timeStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-    const newLog = {
-      id: Date.now(),
-      time: timeStr,
-      user: viewMode === 'admin' ? 'Admin (admin@anvatpro.vn)' : user?.name || 'Người dùng',
-      action,
-      detail,
-    };
-    setAuditLogs((prev) => [newLog, ...prev]);
-  };
-
-  // Auth Operations
-  const login = (email, password, role = 'customer') => {
-    const cleanEmail = (email || '').trim();
-    if (role === 'admin' || cleanEmail.toLowerCase().includes('admin')) {
-      const adminUser = {
-        id: 'ADM-01',
-        name: 'Quản Trị Viên (Admin)',
-        email: 'admin@anvatpro.vn',
-        phone: '0988000111',
-        role: 'admin',
-        shift: 'Toàn ca',
-      };
-      setUser(adminUser);
-      localStorage.setItem('anvat_user', JSON.stringify(adminUser));
-      setViewMode('admin');
-      showToast('Đăng nhập Quản trị viên thành công!');
-    } else {
-      const matchedCustomer = customers.find(
-        (c) =>
-          (c.email && c.email.toLowerCase() === cleanEmail.toLowerCase()) ||
-          (c.phone && c.phone.trim() === cleanEmail)
-      );
-
-      const custUser = matchedCustomer || {
-        id: `USR-${Math.floor(10 + Math.random() * 90)}`,
-        name: cleanEmail ? cleanEmail.split('@')[0] : 'Khách hàng',
-        email: cleanEmail || 'khachhang@anvatpro.vn',
-        phone: '0912020101',
-        address: '123 Cách Mạng Tháng 8, P.7, Q.3, TP.HCM',
-        points: 300,
-        orderCount: 0,
-        totalSpent: 0,
-        rank: 'VIP',
-        status: 'active',
-        joinedDate: new Date().toLocaleDateString('vi-VN'),
-        role: 'customer',
-      };
-
-      if (!matchedCustomer) {
-        setCustomers((prev) => [custUser, ...prev]);
+      const res = await api.reviews.create(reviewData);
+      setReviews((prev) => [res.data, ...prev]);
+      const prodRes = await api.products.list();
+      setProducts(prodRes.data || []);
+      if (user) {
+        try {
+          const prof = await api.auth.profile();
+          if (prof.user) setUser(prof.user);
+        } catch {}
       }
-
-      setUser(custUser);
-      localStorage.setItem('anvat_user', JSON.stringify(custUser));
-      showToast(`Chào mừng ${custUser.name} quay trở lại!`);
+      showToast('Cảm ơn bạn đã gửi đánh giá! (+20 Xu tích lũy)');
+    } catch (err) {
+      showToast(err.message, 'error');
     }
-    setIsAuthModalOpen(false);
+  };
+
+  const replyReview = async (reviewId, replyText) => {
+    try {
+      const res = await api.reviews.reply(reviewId, replyText);
+      setReviews((prev) => prev.map((r) => (r.id === reviewId ? res.data : r)));
+      showToast('Đã gửi phản hồi thành công đến thực khách!');
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  };
+
+  const hideReview = async (reviewId) => {
+    try {
+      await api.reviews.hide(reviewId);
+      setReviews((prev) => prev.filter((r) => r.id !== reviewId));
+      showToast('Đã ẩn đánh giá vi phạm!', 'info');
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  };
+
+  const addAuditLog = () => {
+    // Nhật ký được ghi tự động tại Backend BUS -> MySQL audit_logs; làm mới nếu cần
+    if (user && ['admin', 'staff'].includes(user.role)) {
+      loadAdminData();
+    }
+  };
+
+  // Auth Operations (Bắt buộc check password & trạng thái khóa tài khoản qua Backend)
+  const login = async (email, password, portal = 'customer') => {
+    try {
+      const res = await api.auth.login({ email, password, portal });
+      setAuthToken(res.token);
+      setUser(res.user);
+
+      if (portal === 'admin' || ['admin', 'staff'].includes(res.user.role)) {
+        await loadAdminData();
+        setViewModeState('admin');
+        showToast(`Đăng nhập Quản trị viên (${res.user.name}) thành công!`);
+      } else {
+        showToast(`Chào mừng ${res.user.name} quay trở lại!`);
+      }
+      setIsAuthModalOpen(false);
+      return true;
+    } catch (err) {
+      showToast(err.message || 'Đăng nhập thất bại!', 'error');
+      throw err;
+    }
+  };
+
+  const register = async ({ name, email, phone, password, address }) => {
+    try {
+      const res = await api.auth.register({ name, email, phone, password, address });
+      setAuthToken(res.token);
+      setUser(res.user);
+      setIsAuthModalOpen(false);
+      showToast(`Đăng ký tài khoản thành công! Chào mừng ${res.user.name} (+50 Xu thưởng)`);
+      return res.user;
+    } catch (err) {
+      showToast(err.message || 'Đăng ký thất bại!', 'error');
+      throw err;
+    }
   };
 
   const logout = () => {
+    setAuthToken('');
     setUser(null);
-    localStorage.removeItem('anvat_user');
-    setViewMode('customer');
+    setCustomers([]);
+    setAuditLogs([]);
+    setViewModeState('customer');
     setCustomerTab('home');
     showToast('Đã đăng xuất tài khoản thành công.', 'info');
   };
 
-  const updateProfile = (profileData) => {
-    setUser((prev) => ({ ...prev, ...profileData }));
-    setCustomers((prev) =>
-      prev.map((c) => {
-        if (
-          user &&
-          (c.id === user.id ||
-            (c.email && user.email && c.email.toLowerCase() === user.email.toLowerCase()))
-        ) {
-          return { ...c, ...profileData };
-        }
-        return c;
-      })
-    );
-    showToast('Cập nhật thông tin hồ sơ thành công!');
+  const updateProfile = async (profileData) => {
+    try {
+      const res = await api.auth.updateProfile(profileData);
+      setUser(res.user);
+      showToast('Cập nhật thông tin hồ sơ thành công!');
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  };
+
+  const changePassword = async (oldPassword, newPassword) => {
+    try {
+      await api.auth.changePassword({ oldPassword, newPassword });
+      showToast('Đổi mật khẩu thành công!');
+      return true;
+    } catch (err) {
+      showToast(err.message, 'error');
+      return false;
+    }
   };
 
   return (
@@ -1337,6 +1023,11 @@ export function AppProvider({ children }) {
         setAdminTab,
         products,
         setProducts,
+        categories,
+        isLoadingData,
+        apiError,
+        retryConnection: refreshPublicData,
+        getProductPromoPrice,
         cart,
         addToCart,
         updateCartQuantity,
@@ -1344,6 +1035,9 @@ export function AppProvider({ children }) {
         clearCart,
         cartSubtotal,
         shippingFee,
+        matchedInvoiceTier,
+        tierDiscountAmount,
+        voucherDiscountAmount,
         discountAmount,
         cartTotal,
         vouchers,
@@ -1390,20 +1084,24 @@ export function AppProvider({ children }) {
         auditLogs,
         addAuditLog,
         user,
+        setUser,
+        isAuthChecking,
         login,
+        register,
         logout,
         updateProfile,
+        changePassword,
         isAuthModalOpen,
         setIsAuthModalOpen,
         toast,
         showToast,
         addProduct,
+        importProductsFromExcel,
         updateProduct,
         deleteProduct,
         toggleProductStatus,
         addVoucher,
         deleteVoucher,
-        // CTKM 3 Loại
         productPromotions,
         setProductPromotions,
         addProductPromotion,

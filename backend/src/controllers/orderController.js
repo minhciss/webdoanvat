@@ -1,87 +1,83 @@
-import { orders } from '../data/mockStore.js';
+import * as orderService from '../services/orderService.js';
 
-export const getOrders = (req, res) => {
-  const { status, phone } = req.query;
-  let result = [...orders];
-
-  if (status && status !== 'all') {
-    result = result.filter((o) => o.status === status);
+export const getOrders = async (req, res, next) => {
+  try {
+    const result = await orderService.listOrders(req.query);
+    return res.json({ success: true, count: result.length, data: result });
+  } catch (err) {
+    next(err);
   }
-
-  if (phone) {
-    result = result.filter((o) => o.customerPhone.includes(phone));
-  }
-
-  return res.json({ success: true, count: result.length, data: result });
 };
 
-export const getOrderById = (req, res) => {
-  const { id } = req.params;
-  const order = orders.find((o) => o.id.toLowerCase() === id.toLowerCase());
-  if (!order) {
-    return res.status(404).json({ success: false, message: 'Không tìm thấy đơn hàng' });
+export const getOrderById = async (req, res, next) => {
+  try {
+    const order = await orderService.getOrderById(req.params.id);
+    return res.json({ success: true, data: order });
+  } catch (err) {
+    next(err);
   }
-  return res.json({ success: true, data: order });
 };
 
-export const createOrder = (req, res) => {
-  const {
-    customerName,
-    customerPhone,
-    shippingAddress,
-    items,
-    paymentMethod,
-    voucherCode,
-    discountAmount = 0,
-    shippingFee = 20000,
-    totalAmount,
-    note,
-  } = req.body;
-
-  if (!customerName || !customerPhone || !shippingAddress || !items || items.length === 0) {
-    return res.status(400).json({ success: false, message: 'Vui lòng cung cấp đủ thông tin nhận hàng và món ăn' });
+export const createOrder = async (req, res, next) => {
+  try {
+    const created = await orderService.createOrder(req.body, req.user || null);
+    return res.status(201).json({
+      success: true,
+      message: 'Đặt hàng thành công',
+      data: created,
+    });
+  } catch (err) {
+    next(err);
   }
-
-  const orderId = `AV-${Math.floor(10000 + Math.random() * 90000)}`;
-  const now = new Date();
-  const dateStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-
-  const newOrder = {
-    id: orderId,
-    customerName,
-    customerPhone,
-    shippingAddress,
-    orderDate: dateStr,
-    status: 'pending',
-    paymentMethod: paymentMethod || 'cod',
-    paymentStatus: paymentMethod === 'cod' ? 'unpaid' : 'paid',
-    shippingFee,
-    discountAmount,
-    voucherCode: voucherCode || null,
-    totalAmount,
-    note: note || '',
-    items,
-  };
-
-  orders.unshift(newOrder);
-  return res.status(201).json({
-    success: true,
-    message: 'Đặt hàng thành công',
-    data: newOrder,
-  });
 };
 
-export const updateOrderStatus = (req, res) => {
-  const { id } = req.params;
-  const { status, paymentStatus } = req.body;
-
-  const order = orders.find((o) => o.id === id);
-  if (!order) {
-    return res.status(404).json({ success: false, message: 'Không tìm thấy đơn hàng' });
+export const updateOrderStatus = async (req, res, next) => {
+  try {
+    const updated = await orderService.updateOrderStatus(
+      req.params.id,
+      req.body,
+      req.user?.email
+    );
+    return res.json({
+      success: true,
+      message: 'Cập nhật trạng thái đơn hàng thành công',
+      data: updated,
+    });
+  } catch (err) {
+    next(err);
   }
+};
 
-  if (status) order.status = status;
-  if (paymentStatus) order.paymentStatus = paymentStatus;
+export const cancelOrder = async (req, res, next) => {
+  try {
+    const updated = await orderService.cancelOrder(
+      req.params.id,
+      req.body?.reason || 'Khách yêu cầu hủy',
+      req.user?.email
+    );
+    return res.json({
+      success: true,
+      message: 'Đã hủy đơn hàng và hoàn kho thành công',
+      data: updated,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
 
-  return res.json({ success: true, message: 'Cập nhật trạng thái đơn hàng thành công', data: order });
+export const reviewOrder = async (req, res, next) => {
+  try {
+    const updated = await orderService.reviewOrder(
+      req.params.id,
+      req.body,
+      req.user || null
+    );
+    return res.json({
+      success: true,
+      message: 'Đã gửi đánh giá đơn hàng thành công',
+      data: updated,
+    });
+  } catch (err) {
+    next(err);
+  }
 };

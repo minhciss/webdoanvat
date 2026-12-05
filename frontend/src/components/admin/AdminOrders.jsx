@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import {
   Search,
@@ -32,6 +32,11 @@ export default function AdminOrders() {
   const [layoutMode, setLayoutMode] = useState('main-sub');
   const [selectedOrderForSubForm, setSelectedOrderForSubForm] = useState(orders[0] || null);
   const [printingOrder, setPrintingOrder] = useState(null);
+
+  useEffect(() => {
+    document.body.classList.toggle('printing-receipt', Boolean(printingOrder));
+    return () => document.body.classList.remove('printing-receipt');
+  }, [printingOrder]);
 
   const statusTabs = [
     { id: 'all', label: 'Tất Cả Đơn', count: orders.length },
@@ -85,6 +90,7 @@ export default function AdminOrders() {
 
   return (
     <div className="space-y-6">
+      <div className={printingOrder ? 'no-print space-y-6' : 'space-y-6'}>
       {/* Top Filter Tabs & Search & Nút Chuyển Chế Độ Main-Sub */}
       <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs space-y-3">
         <div className="flex items-center justify-between flex-wrap gap-3">
@@ -676,16 +682,17 @@ export default function AdminOrders() {
           </div>
         </div>
       )}
+      </div>
 
       {/* ================================================================= */}
       {/* MODAL IN HÓA ĐƠN BÁN LẺ CHUẨN IN VÀ XUẤT PDF (WINDOW.PRINT) */}
       {/* ================================================================= */}
       {printingOrder && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60">
-          <div className="bg-white rounded-xl p-5 max-w-md w-full shadow-xl relative text-xs space-y-4 max-h-[95vh] overflow-y-auto">
+        <div className="print-receipt-modal fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60">
+          <div className="print-receipt-card bg-white rounded-xl p-5 max-w-md w-full shadow-xl relative text-xs space-y-4 max-h-[95vh] overflow-y-auto">
             <button
               onClick={() => setPrintingOrder(null)}
-              className="absolute top-4 right-4 w-8 h-8 rounded-full hover:bg-stone-100 flex items-center justify-center text-stone-400"
+              className="no-print absolute top-4 right-4 w-8 h-8 rounded-full hover:bg-stone-100 flex items-center justify-center text-stone-400"
             >
               <X className="w-5 h-5" />
             </button>
@@ -748,7 +755,7 @@ export default function AdminOrders() {
               </div>
             </div>
 
-            <div className="flex gap-2">
+            <div className="no-print flex gap-2">
               <button
                 onClick={() => window.print()}
                 className="flex-1 py-2.5 bg-orange-500 hover:bg-orange-600 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-2 shadow-xs transition"

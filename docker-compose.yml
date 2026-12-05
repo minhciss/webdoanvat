@@ -1,5 +1,20 @@
 services:
-  # 1. Dịch vụ Backend API Express.js
+  # 1. Dịch vụ Frontend React + Nginx (cổng 5173, proxy /api sang backend:5000)
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: webdoanvat_frontend
+    restart: unless-stopped
+    ports:
+      - "5173:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - webdoanvat_net
+
+  # 2. Dịch vụ Backend API Express.js
   backend:
     build:
       context: ./backend
@@ -10,7 +25,7 @@ services:
       - "5000:5000"
     environment:
       - PORT=5000
-      - NODE_ENV=development
+      - NODE_ENV=production
       - FRONTEND_URL=http://localhost:5173
       - DB_HOST=db
       - DB_PORT=3306
@@ -18,17 +33,25 @@ services:
       - DB_PASSWORD=rootpassword
       - DB_NAME=webdoanvat
       - JWT_SECRET=super_secret_jwt_key_for_webdoanvat_2026
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:5000/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
     depends_on:
       db:
         condition: service_healthy
     networks:
       - webdoanvat_net
 
-  # 2. Dịch vụ Cơ sở dữ liệu MySQL (Tự động nạp schema.sql & seed.sql)
+  # 3. Dịch vụ Cơ sở dữ liệu MySQL 8 (Đóng gói sẵn schema.sql & seed.sql tránh lỗi bind-mount ký tự tiếng Việt trên Windows)
   db:
-    image: mysql:8.0
+    build:
+      context: ./database
+      dockerfile: Dockerfile
     container_name: webdoanvat_mysql
     restart: unless-stopped
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
     environment:
       MYSQL_ROOT_PASSWORD: rootpassword
       MYSQL_DATABASE: webdoanvat
@@ -36,13 +59,11 @@ services:
       - "3306:3306"
     volumes:
       - mysql_data:/var/lib/mysql
-      - ./database/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
-      - ./database/seed.sql:/docker-entrypoint-initdb.d/02_seed.sql:ro
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-prootpassword"]
       interval: 5s
       timeout: 5s
-      retries: 10
+      retries: 15
     networks:
       - webdoanvat_net
 

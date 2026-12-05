@@ -38,18 +38,22 @@ import ProductCard from './ProductCard';
 export default function ProductDetailView() {
   const {
     selectedProduct,
-
     products,
     addToCart,
     reviews,
     addReview,
     setCustomerTab,
-
+    getProductPromoPrice,
     showToast,
   } = useApp();
 
   // If no product selected, fallback to the first product
   const product = selectedProduct || products[0];
+  const promoInfo = getProductPromoPrice(product);
+  const displayPrice = promoInfo.effectivePrice;
+  const strikePrice = promoInfo.activePromo
+    ? Math.max(product?.price || 0, product?.originalPrice || 0)
+    : product?.originalPrice || 0;
 
   const [spiceLevel, setSpiceLevel] = useState(
     product?.defaultSpice || product?.spiceLevels?.[0] || 'Cay vừa'
@@ -367,19 +371,25 @@ export default function ProductDetailView() {
 
               {/* Price Banner */}
               <div className="p-4 sm:p-5 bg-gradient-to-r from-orange-50/80 via-amber-50/40 to-transparent rounded-2xl border border-orange-200/80 flex flex-wrap items-baseline justify-between gap-3">
-                <div className="flex items-baseline gap-3">
+                <div className="flex items-baseline gap-3 flex-wrap">
                   <span className="text-3xl font-black text-orange-600 tracking-tight">
-                    {product.price.toLocaleString('vi-VN')}đ
+                    {displayPrice.toLocaleString('vi-VN')}đ
                   </span>
-                  {product.originalPrice > product.price && (
+                  {strikePrice > displayPrice && (
                     <span className="text-base text-stone-400 line-through">
-                      {product.originalPrice.toLocaleString('vi-VN')}đ
+                      {strikePrice.toLocaleString('vi-VN')}đ
                     </span>
                   )}
-                  {product.discountPercent > 0 && (
-                    <span className="text-xs bg-red-100 text-red-600 font-bold px-2 py-0.5 rounded-md">
-                      Tiết kiệm {(product.originalPrice - product.price).toLocaleString('vi-VN')}đ
+                  {promoInfo.activePromo ? (
+                    <span className="text-xs bg-rose-100 text-rose-700 font-bold px-2.5 py-0.5 rounded-md border border-rose-200">
+                      {promoInfo.activePromo.bannerTag || 'CTKM'} • Tiết kiệm {(strikePrice - displayPrice).toLocaleString('vi-VN')}đ
                     </span>
+                  ) : (
+                    product.discountPercent > 0 && (
+                      <span className="text-xs bg-red-100 text-red-600 font-bold px-2 py-0.5 rounded-md">
+                        Tiết kiệm {(product.originalPrice - product.price).toLocaleString('vi-VN')}đ
+                      </span>
+                    )
                   )}
                 </div>
 
@@ -770,7 +780,7 @@ export default function ProductDetailView() {
               <div className="flex items-center justify-between text-sm">
                 <span className="text-stone-500 font-semibold">Tạm tính tiền món:</span>
                 <span className="text-xl font-black text-stone-900">
-                  {(product.price * quantity).toLocaleString('vi-VN')}đ
+                  {(displayPrice * quantity).toLocaleString('vi-VN')}đ
                 </span>
               </div>
 

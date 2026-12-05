@@ -1,25 +1,53 @@
-import { orders, products, auditLogs } from '../data/mockStore.js';
+import * as reportService from '../services/reportService.js';
 
-export const getDashboardStats = (req, res) => {
-  const totalOrders = orders.length;
-  const completedOrders = orders.filter((o) => o.status === 'completed');
-  const revenue = completedOrders.reduce((sum, o) => sum + (o.totalAmount || 0), 0);
-  const pendingOrders = orders.filter((o) => o.status === 'pending').length;
-  const lowStockProducts = products.filter((p) => p.stock <= 5);
-
-  return res.json({
-    success: true,
-    data: {
-      totalOrders,
-      revenue,
-      pendingOrders,
-      totalProducts: products.length,
-      lowStockCount: lowStockProducts.length,
-      lowStockItems: lowStockProducts,
-    },
-  });
+export const getDashboardStats = async (req, res, next) => {
+  try {
+    const data = await reportService.getDashboardSummary();
+    return res.json({ success: true, data });
+  } catch (err) {
+    next(err);
+  }
 };
 
-export const getAuditLogs = (req, res) => {
-  return res.json({ success: true, count: auditLogs.length, data: auditLogs });
+export const getFinancialReports = async (req, res, next) => {
+  try {
+    const year = Number(req.query.year) || new Date().getFullYear();
+    const data = await reportService.getFinancialReports({ year });
+    return res.json({ success: true, data });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const getPeriodReport = async (req, res, next) => {
+  try {
+    const { startDate, endDate } = req.query;
+    const data = await reportService.getPeriodReport({ startDate, endDate });
+    return res.json({ success: true, data });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const getTopProductsReport = async (req, res, next) => {
+  try {
+    const { mode = 'quarter', year = 2026, limit = 10 } = req.query;
+    const data = await reportService.getTopProductsReport({
+      mode,
+      year: Number(year) || 2026,
+      limit: Number(limit) || 10,
+    });
+    return res.json({ success: true, data });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const getAuditLogs = async (req, res, next) => {
+  try {
+    const logs = await reportService.getAuditLogs(req.query.limit || 100);
+    return res.json({ success: true, count: logs.length, data: logs });
+  } catch (err) {
+    next(err);
+  }
 };

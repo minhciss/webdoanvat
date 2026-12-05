@@ -11,7 +11,12 @@ import {
 } from 'lucide-react';
 
 export default function ProductCard({ product }) {
-  const { addToCart, viewProductDetail, openQuickCustomize } = useApp();
+  const { addToCart, viewProductDetail, openQuickCustomize, getProductPromoPrice } = useApp();
+  const promoInfo = getProductPromoPrice(product);
+  const displayPrice = promoInfo.effectivePrice;
+  const strikePrice = promoInfo.activePromo
+    ? Math.max(product.price, product.originalPrice || 0)
+    : product.originalPrice;
 
   const isLowStock = product.stock > 0 && product.stock <= 5;
   const isOutOfStock = product.stock <= 0;
@@ -73,6 +78,15 @@ export default function ProductCard({ product }) {
 
         {/* Top Badges */}
         <div className="absolute top-2 left-2 flex flex-col gap-1 items-start">
+          {promoInfo.activePromo && (
+            <span className="bg-gradient-to-r from-fuchsia-600 to-rose-600 text-white font-bold text-[10px] px-2 py-0.5 rounded shadow-2xs flex items-center gap-0.5">
+              <Flame className="w-3 h-3 fill-white" />{' '}
+              {promoInfo.activePromo.bannerTag ||
+                `CTKM -${promoInfo.activePromo.discountValue}${
+                  promoInfo.activePromo.discountType === 'fixed' ? 'đ' : '%'
+                }`}
+            </span>
+          )}
           {product.isNew && (
             <span className="bg-emerald-600 text-white font-bold text-[10px] px-2 py-0.5 rounded shadow-2xs flex items-center gap-0.5">
               <Sparkles className="w-3 h-3 fill-white" /> MÓN MỚI
@@ -187,11 +201,11 @@ export default function ProductCard({ product }) {
           <div>
             <div className="flex items-baseline gap-1.5">
               <span className="text-base font-bold text-orange-600">
-                {product.price.toLocaleString('vi-VN')}đ
+                {displayPrice.toLocaleString('vi-VN')}đ
               </span>
-              {product.originalPrice > product.price && (
+              {strikePrice > displayPrice && (
                 <span className="text-xs text-slate-400 line-through">
-                  {product.originalPrice.toLocaleString('vi-VN')}đ
+                  {strikePrice.toLocaleString('vi-VN')}đ
                 </span>
               )}
             </div>

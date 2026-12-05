@@ -1,20 +1,38 @@
 import React, { useState, useMemo } from 'react';
 import { useApp } from '../context/AppContext';
-import { CATEGORIES, SPICE_LEVELS } from '../data/mockData';
+import { CATEGORIES } from '../data/mockData';
 import ProductCard from './ProductCard';
 import {
-  SlidersHorizontal,
+  buildAst,
+  evalAstOnRecord,
+  hasStructuredQuery,
+  PRODUCT_EXPRESSION_FIELDS,
+  buildExpressionFromRules,
+} from '../utils/searchExpression';
+import {
   Flame,
-  Star,
   Search,
   RotateCcw,
   Sparkles,
   ArrowUpDown,
   Filter,
+  Code2,
+  Plus,
+  Trash2,
 } from 'lucide-react';
 
+const MENU_ADV_FIELDS = [
+  { key: 'gia', label: 'Giá bán (đ)', type: 'number' },
+  { key: 'danh_gia', label: 'Đánh giá (★)', type: 'number' },
+  { key: 'khuyen_mai', label: 'Giảm giá (%)', type: 'number' },
+  { key: 'ton_kho', label: 'Tồn kho', type: 'number' },
+  { key: 'daban', label: 'Đã bán', type: 'number' },
+  { key: 'ten', label: 'Tên món', type: 'string' },
+  { key: 'danhmuc', label: 'Danh mục', type: 'string' },
+];
+
 export default function MenuView({ searchKeyword, setSearchKeyword, selectedCategory, setSelectedCategory }) {
-  const { products } = useApp();
+  const { products, getProductPromoPrice } = useApp();
 
   // Additional filter states
   const [priceRange, setPriceRange] = useState('all'); // 'all' | 'under30' | '30to50' | '50to100' | 'above100'
@@ -22,11 +40,75 @@ export default function MenuView({ searchKeyword, setSearchKeyword, selectedCate
   const [sortBy, setSortBy] = useState('popular'); // 'popular' | 'priceAsc' | 'priceDesc' | 'rating'
   const [onlySale, setOnlySale] = useState(false);
 
+  // Advanced Boolean + Comparison Expression Search (AND / OR / < / > / <= / >=)
+  const [showAdvSearch, setShowAdvSearch] = useState(false);
+  const [advExpr, setAdvExpr] = useState('');
+  const [advRules, setAdvRules] = useState([
+    { id: 1, logic: 'AND', field: 'gia', fieldType: 'number', operator: '<=', value: '45000' },
+    { id: 2, logic: 'AND', field: 'danh_gia', fieldType: 'number', operator: '>=', value: '4.6' },
+  ]);
+
+  const activeExpression = advExpr.trim()
+    ? advExpr.trim()
+    : hasStructuredQuery(searchKeyword)
+    ? searchKeyword.trim()
+    : '';
+
+  const parsedExpr = useMemo(() => {
+    if (!activeExpression) return { ast: null, error: '' };
+    try {
+      return { ast: buildAst(activeExpression, PRODUCT_EXPRESSION_FIELDS), error: '' };
+    } catch (err) {
+      return { ast: null, error: err.message };
+    }
+  }, [activeExpression]);
+
+  const syncRulesToExpr = (nextRules) => {
+    setAdvRules(nextRules);
+    setAdvExpr(buildExpressionFromRules(nextRules));
+  };
+
+  const handleAddRule = () => {
+    const next = [
+      ...advRules,
+      { id: Date.now(), logic: 'OR', field: 'khuyen_mai', fieldType: 'number', operator: '>=', value: '15' },
+    ];
+    syncRulesToExpr(next);
+  };
+
+  const handleUpdateRule = (id, patch) => {
+    const next = advRules.map((r) => {
+      if (r.id !== id) return r;
+      const merged = { ...r, ...patch };
+      if (patch.field) {
+        const def = MENU_ADV_FIELDS.find((f) => f.key === patch.field);
+        merged.fieldType = def?.type || 'string';
+        if (merged.fieldType === 'string' && !['=', '!=', 'LIKE'].includes(merged.operator)) {
+          merged.operator = 'LIKE';
+        }
+      }
+      return merged;
+    });
+    syncRulesToExpr(next);
+  };
+
+  const handleRemoveRule = (id) => {
+    const next = advRules.filter((r) => r.id !== id);
+    syncRulesToExpr(next);
+  };
+
   // Filtered & Sorted products computation
   const filteredProducts = useMemo(() => {
     return products.filter((p) => {
-      // 1. Keyword search (name or ingredients or description)
-      if (searchKeyword.trim()) {
+      const effectivePrice = getProductPromoPrice(p).effectivePrice;
+
+      // 1. Keyword or Structured Expression Search (AND / OR / < / > / <= / >=)
+      if (activeExpression) {
+        if (parsedExpr.ast) {
+          const matchesExpr = evalAstOnRecord(parsedExpr.ast, { ...p, price: effectivePrice });
+          if (!matchesExpr) return false;
+        }
+      } else if (searchKeyword.trim()) {
         const q = searchKeyword.toLowerCase();
         const matches =
           p.name.toLowerCase().includes(q) ||
@@ -41,34 +123,48 @@ export default function MenuView({ searchKeyword, setSearchKeyword, selectedCate
       }
 
       // 3. Price range
-      if (priceRange === 'under30' && p.price >= 30000) return false;
-      if (priceRange === '30to50' && (p.price < 30000 || p.price > 50000)) return false;
-      if (priceRange === '50to100' && (p.price < 50000 || p.price > 100000)) return false;
-      if (priceRange === 'above100' && p.price < 100000) return false;
+      if (priceRange === 'under30' && effectivePrice >= 30000) return false;
+      if (priceRange === '30to50' && (effectivePrice < 30000 || effectivePrice > 50000)) return false;
+      if (priceRange === '50to100' && (effectivePrice < 50000 || effectivePrice > 100000)) return false;
+      if (priceRange === 'above100' && effectivePrice < 100000) return false;
 
       // 4. Spice level
       if (selectedSpice !== 'all') {
-        const hasSpice = p.spiceLevels.some((s) => s.includes(selectedSpice));
+        const hasSpice = (p.spiceLevels || []).some((s) => s.includes(selectedSpice));
         if (!hasSpice) return false;
       }
 
-      // 5. Only flash sale
-      if (onlySale && !p.isFlashSale && p.discountPercent <= 0) {
+      // 5. Only flash sale / active promo
+      if (onlySale && !p.isFlashSale && p.discountPercent <= 0 && !getProductPromoPrice(p).activePromo) {
         return false;
       }
 
       return true;
     }).sort((a, b) => {
+      const priceA = getProductPromoPrice(a).effectivePrice;
+      const priceB = getProductPromoPrice(b).effectivePrice;
       if (sortBy === 'popular') return (b.soldCount || 0) - (a.soldCount || 0);
-      if (sortBy === 'priceAsc') return a.price - b.price;
-      if (sortBy === 'priceDesc') return b.price - a.price;
+      if (sortBy === 'priceAsc') return priceA - priceB;
+      if (sortBy === 'priceDesc') return priceB - priceA;
       if (sortBy === 'rating') return (b.rating || 0) - (a.rating || 0);
       return 0;
     });
-  }, [products, searchKeyword, selectedCategory, priceRange, selectedSpice, sortBy, onlySale]);
+  }, [
+    products,
+    searchKeyword,
+    activeExpression,
+    parsedExpr,
+    selectedCategory,
+    priceRange,
+    selectedSpice,
+    sortBy,
+    onlySale,
+    getProductPromoPrice,
+  ]);
 
   const resetFilters = () => {
     setSearchKeyword('');
+    setAdvExpr('');
     setSelectedCategory('all');
     setPriceRange('all');
     setSelectedSpice('all');
@@ -78,6 +174,7 @@ export default function MenuView({ searchKeyword, setSearchKeyword, selectedCate
 
   const hasActiveFilters =
     searchKeyword ||
+    advExpr ||
     selectedCategory !== 'all' ||
     priceRange !== 'all' ||
     selectedSpice !== 'all' ||
@@ -99,8 +196,21 @@ export default function MenuView({ searchKeyword, setSearchKeyword, selectedCate
           </p>
         </div>
 
-        {/* Sort selector */}
-        <div className="flex items-center gap-2 w-full md:w-auto">
+        {/* Sort & Advanced Search Toggle */}
+        <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
+          <button
+            type="button"
+            onClick={() => setShowAdvSearch((v) => !v)}
+            className={`px-3 py-2 rounded-xl text-xs font-bold border transition flex items-center gap-1.5 ${
+              showAdvSearch || advExpr
+                ? 'bg-orange-500 text-white border-orange-600 shadow-xs'
+                : 'bg-orange-50 hover:bg-orange-100 text-orange-700 border-orange-200'
+            }`}
+          >
+            <Code2 className="w-3.5 h-3.5" />
+            <span>Tìm nâng cao (AND/OR/&lt;/&gt;)</span>
+          </button>
+
           <span className="text-xs text-stone-500 font-semibold whitespace-nowrap flex items-center gap-1">
             <ArrowUpDown className="w-3.5 h-3.5" /> Sắp xếp:
           </span>
@@ -127,6 +237,161 @@ export default function MenuView({ searchKeyword, setSearchKeyword, selectedCate
           )}
         </div>
       </div>
+
+      {/* Collapsible Advanced Expression Search Panel */}
+      {showAdvSearch && (
+        <div className="bg-white p-5 rounded-3xl border border-orange-200 shadow-sm space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-black text-stone-900 flex items-center gap-1.5">
+                <Code2 className="w-4 h-4 text-orange-500" />
+                <span>Bộ Lọc Biểu Thức Điều Kiện Nâng Cao (AND / OR / &lt; / &gt; / &lt;= / &gt;=)</span>
+              </h2>
+              <p className="text-[11px] text-stone-500 mt-0.5">
+                Ghép nhiều điều kiện bằng toán tử logic <code className="font-bold text-orange-700">AND</code>,{' '}
+                <code className="font-bold text-orange-700">OR</code> và so sánh{' '}
+                <code className="font-bold">&lt;, &gt;, &lt;=, &gt;=, =, !=, LIKE</code>.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {[
+                { label: 'Giá <= 40K AND ★ >= 4.7', expr: 'gia <= 40000 AND danh_gia >= 4.7' },
+                { label: 'Giá < 30K OR Sale >= 20%', expr: 'gia < 30000 OR khuyen_mai >= 20' },
+                { label: '(Giá >= 35K AND Tồn > 10) OR ★ >= 4.9', expr: '(gia >= 35000 AND ton_kho > 10) OR danh_gia >= 4.9' },
+              ].map((preset) => (
+                <button
+                  key={preset.label}
+                  type="button"
+                  onClick={() => setAdvExpr(preset.expr)}
+                  className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition"
+                >
+                  {preset.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Visual Rule Rows */}
+          <div className="space-y-2">
+            {advRules.map((rule, idx) => (
+              <div key={rule.id} className="flex flex-wrap items-center gap-2 bg-stone-50 p-2 rounded-2xl border border-stone-200">
+                {idx === 0 ? (
+                  <span className="w-16 text-center text-[11px] font-black text-stone-500 uppercase">WHERE</span>
+                ) : (
+                  <select
+                    value={rule.logic}
+                    onChange={(e) => handleUpdateRule(rule.id, { logic: e.target.value })}
+                    className="w-16 px-2 py-1.5 bg-orange-100 text-orange-800 font-black text-xs rounded-xl border border-orange-200 outline-none"
+                  >
+                    <option value="AND">AND</option>
+                    <option value="OR">OR</option>
+                  </select>
+                )}
+
+                <select
+                  value={rule.field}
+                  onChange={(e) => handleUpdateRule(rule.id, { field: e.target.value })}
+                  className="px-2.5 py-1.5 bg-white border border-stone-200 rounded-xl text-xs font-bold text-stone-800 outline-none"
+                >
+                  {MENU_ADV_FIELDS.map((f) => (
+                    <option key={f.key} value={f.key}>
+                      {f.label} ({f.key})
+                    </option>
+                  ))}
+                </select>
+
+                <select
+                  value={rule.operator}
+                  onChange={(e) => handleUpdateRule(rule.id, { operator: e.target.value })}
+                  className="px-2.5 py-1.5 bg-white border border-stone-200 rounded-xl text-xs font-black text-orange-700 outline-none"
+                >
+                  {rule.fieldType === 'number' ? (
+                    <>
+                      <option value="<">&lt; (Nhỏ hơn)</option>
+                      <option value="<=">&lt;= (Nhỏ hơn hoặc bằng)</option>
+                      <option value=">">&gt; (Lớn hơn)</option>
+                      <option value=">=">&gt;= (Lớn hơn hoặc bằng)</option>
+                      <option value="=">= (Bằng)</option>
+                      <option value="!=">!= (Khác)</option>
+                    </>
+                  ) : (
+                    <>
+                      <option value="LIKE">LIKE (Chứa từ)</option>
+                      <option value="=">= (Bằng)</option>
+                      <option value="!=">!= (Khác)</option>
+                    </>
+                  )}
+                </select>
+
+                <input
+                  type="text"
+                  value={rule.value}
+                  onChange={(e) => handleUpdateRule(rule.id, { value: e.target.value })}
+                  placeholder={rule.fieldType === 'number' ? 'Nhập số (vd: 45000)...' : 'Nhập từ khóa...'}
+                  className="flex-1 min-w-[140px] px-3 py-1.5 bg-white border border-stone-200 rounded-xl text-xs font-semibold outline-none focus:border-orange-500"
+                />
+
+                {advRules.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveRule(rule.id)}
+                    className="p-1.5 text-stone-400 hover:text-red-600 rounded-lg hover:bg-red-50 transition"
+                    title="Xóa điều kiện"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+            ))}
+
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <button
+                type="button"
+                onClick={handleAddRule}
+                className="px-3 py-1.5 bg-stone-100 hover:bg-stone-200 text-stone-700 rounded-xl text-xs font-bold flex items-center gap-1 transition"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Thêm điều kiện (AND / OR)</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => syncRulesToExpr(advRules)}
+                className="px-3 py-1.5 bg-orange-500 hover:bg-orange-600 text-white rounded-xl text-xs font-bold transition"
+              >
+                Áp dụng các dòng trên
+              </button>
+              {advExpr && (
+                <button
+                  type="button"
+                  onClick={() => setAdvExpr('')}
+                  className="px-3 py-1.5 text-red-600 hover:bg-red-50 rounded-xl text-xs font-bold transition"
+                >
+                  Xóa biểu thức
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Direct expression bar */}
+          <div className="space-y-1">
+            <div className="relative">
+              <Search className="w-4 h-4 text-orange-500 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={advExpr}
+                onChange={(e) => setAdvExpr(e.target.value)}
+                placeholder='Nhập biểu thức trực tiếp: vd (gia <= 45000 AND danh_gia >= 4.6) OR khuyen_mai >= 20'
+                className="w-full pl-9 pr-4 py-2.5 bg-stone-50 border border-stone-200 rounded-2xl text-xs font-mono font-semibold text-stone-800 outline-none focus:bg-white focus:border-orange-500"
+              />
+            </div>
+            {parsedExpr.error && (
+              <p className="text-[11px] font-bold text-red-600 pl-2">
+                Lỗi cú pháp biểu thức: {parsedExpr.error}
+              </p>
+            )}
+          </div>
+        </div>
+      )}
 
       <div className="grid lg:grid-cols-12 gap-6 items-start">
         {/* Left Filter Sidebar (3 cols) */}

@@ -16,6 +16,7 @@ import Footer from './components/Footer';
 import Toast from './components/Toast';
 
 // Admin Components
+import AdminLoginGate from './components/AdminLoginGate';
 import AdminLayout from './components/admin/AdminLayout';
 import AdminDashboard from './components/admin/AdminDashboard';
 import AdminReports from './components/admin/AdminReports';
@@ -41,6 +42,11 @@ function MainApp() {
     isCartDrawerOpen,
     customizingProduct,
     isAuthModalOpen,
+    user,
+    isAuthChecking,
+    apiError,
+    isLoadingData,
+    retryConnection,
   } = useApp();
 
   // Khóa cuộn màn hình trang chủ phía sau khi có Giỏ hàng, Bảng tùy chọn món ăn hoặc Modal đăng nhập đang mở
@@ -70,6 +76,20 @@ function MainApp() {
   };
 
   if (viewMode === 'admin') {
+    if (isAuthChecking) {
+      return (
+        <div className="min-h-screen bg-slate-100 flex items-center justify-center p-4">
+          <div className="flex flex-col items-center gap-3 text-slate-600">
+            <div className="w-8 h-8 border-3 border-orange-500 border-t-transparent rounded-full animate-spin" />
+            <p className="text-xs font-semibold">Đang kiểm tra phiên đăng nhập...</p>
+          </div>
+        </div>
+      );
+    }
+    const isAdminAuthorized = Boolean(user && ['admin', 'staff'].includes(user.role));
+    if (!isAdminAuthorized) {
+      return <AdminLoginGate />;
+    }
     return (
       <AdminLayout>
         {adminTab === 'dashboard' && <AdminDashboard />}
@@ -92,6 +112,25 @@ function MainApp() {
         searchKeyword={searchKeyword}
         setSearchKeyword={setSearchKeyword}
       />
+
+      {apiError && (
+        <div className="bg-rose-600 text-white text-xs px-4 py-2.5 text-center font-semibold flex items-center justify-center gap-3">
+          <span>⚠️ {apiError}</span>
+          <button
+            type="button"
+            onClick={retryConnection}
+            className="px-2.5 py-1 bg-white text-rose-700 rounded-lg font-bold hover:bg-rose-50 cursor-pointer"
+          >
+            Thử kết nối lại
+          </button>
+        </div>
+      )}
+
+      {isLoadingData && !apiError && (
+        <div className="bg-amber-50 border-b border-amber-200 text-amber-800 text-xs px-4 py-1.5 text-center font-medium">
+          Đang đồng bộ dữ liệu thực đơn và đơn hàng từ máy chủ MySQL...
+        </div>
+      )}
 
       {/* Main Customer View Content */}
       <main className="max-w-7xl mx-auto px-4 py-6 flex-1 w-full">

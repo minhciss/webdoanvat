@@ -23,6 +23,9 @@ export default function CartDrawer() {
     clearCart,
     cartSubtotal,
     shippingFee,
+    matchedInvoiceTier,
+    tierDiscountAmount,
+    voucherDiscountAmount,
     discountAmount,
     cartTotal,
     appliedVoucher,
@@ -38,10 +41,10 @@ export default function CartDrawer() {
 
   if (!isCartDrawerOpen) return null;
 
-  const handleApplyVoucher = (e) => {
+  const handleApplyVoucher = async (e) => {
     e.preventDefault();
     if (inputCode) {
-      applyVoucher(inputCode);
+      await applyVoucher(inputCode);
       setInputCode('');
     }
   };
@@ -256,7 +259,19 @@ export default function CartDrawer() {
                   )}
                 </span>
               </div>
-              {discountAmount > 0 && (
+              {tierDiscountAmount > 0 && matchedInvoiceTier && (
+                <div className="flex justify-between text-blue-600 font-bold">
+                  <span>CTKM ({matchedInvoiceTier.badge || matchedInvoiceTier.title}):</span>
+                  <span>-{tierDiscountAmount.toLocaleString('vi-VN')}đ</span>
+                </div>
+              )}
+              {voucherDiscountAmount > 0 && (
+                <div className="flex justify-between text-emerald-600 font-bold">
+                  <span>Giảm giá Voucher:</span>
+                  <span>-{voucherDiscountAmount.toLocaleString('vi-VN')}đ</span>
+                </div>
+              )}
+              {discountAmount > 0 && tierDiscountAmount === 0 && voucherDiscountAmount === 0 && (
                 <div className="flex justify-between text-emerald-600 font-bold">
                   <span>Giảm giá khuyến mãi:</span>
                   <span>-{discountAmount.toLocaleString('vi-VN')}đ</span>

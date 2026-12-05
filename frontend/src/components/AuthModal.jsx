@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
 import {
   X,
@@ -7,14 +7,13 @@ import {
   User,
   Phone,
   Flame,
-  ShieldCheck,
-  Check,
+  AlertCircle,
   Eye,
   EyeOff,
 } from 'lucide-react';
 
 export default function AuthModal() {
-  const { isAuthModalOpen, setIsAuthModalOpen, login, setUser, addCustomer, showToast } = useApp();
+  const { isAuthModalOpen, setIsAuthModalOpen, login, register, showToast } = useApp();
 
   const [tab, setTab] = useState('login'); // 'login' | 'register' | 'forgot'
   const [email, setEmail] = useState('');
@@ -22,42 +21,49 @@ export default function AuthModal() {
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [authError, setAuthError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   if (!isAuthModalOpen) return null;
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    if (tab === 'login') {
-      login(email || 'khachhang@anvatpro.vn', password);
-    } else if (tab === 'register') {
-      const newRegisteredUser = {
-        id: `USR-${Date.now().toString().slice(-4)}`,
-        name: name.trim() || email.split('@')[0] || 'Khách hàng mới',
-        email: email.trim(),
-        phone: phone.trim() || '0909123456',
-        address: 'Chưa cập nhật địa chỉ',
-        points: 50,
-        role: 'customer',
-        rank: 'Mới',
-        orderCount: 0,
-        totalSpent: 0,
-      };
-      setUser(newRegisteredUser);
-      localStorage.setItem('anvat_user', JSON.stringify(newRegisteredUser));
-      addCustomer(newRegisteredUser);
-      setIsAuthModalOpen(false);
-      showToast(`Đăng ký tài khoản thành công! Chào mừng ${newRegisteredUser.name} (+50 Xu thưởng)`);
-    } else {
-      showToast(`Đã gửi mã xác nhận OTP về email ${email}!`);
-      setTab('login');
+    setAuthError('');
+    setIsSubmitting(true);
+    try {
+      if (tab === 'login') {
+        await login(email.trim(), password, 'customer');
+      } else if (tab === 'register') {
+        await register({
+          name: name.trim() || email.split('@')[0] || 'Khách hàng mới',
+          email: email.trim(),
+          phone: phone.trim() || '0909123456',
+          password,
+        });
+      } else {
+        showToast(`Đã gửi mã xác nhận OTP về email ${email}!`);
+        setTab('login');
+      }
+    } catch (err) {
+      setAuthError(err.message || 'Thao tác không thành công!');
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
-  const handleQuickLogin = (role) => {
-    if (role === 'admin') {
-      login('admin@anvatpro.vn', '123456', 'admin');
-    } else {
-      login('trangnguyen@gmail.com', '123456', 'customer');
+  const handleQuickLogin = async (role) => {
+    setAuthError('');
+    setIsSubmitting(true);
+    try {
+      if (role === 'admin') {
+        await login('admin@anvatpro.vn', '123456', 'admin');
+      } else {
+        await login('minhanh@gmail.com', '123456', 'customer');
+      }
+    } catch (err) {
+      setAuthError(err.message || 'Không thể đăng nhập thử nghiệm!');
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -122,6 +128,13 @@ export default function AuthModal() {
         )}
 
         {/* Form */}
+        {authError && (
+          <div className="mb-3 p-2.5 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-700 font-semibold flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
+            <span>{authError}</span>
+          </div>
+        )}
+
         <form onSubmit={handleSubmit} className="space-y-3.5 text-xs">
           {tab === 'register' && (
             <>
