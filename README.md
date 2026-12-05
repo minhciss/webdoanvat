@@ -91,6 +91,7 @@ webdoanvat/
 │   ├── generate_seed_sql.mjs      # Sinh & kiểm tra toàn vẹn dữ liệu seed.sql
 │   └── init_db.mjs                # Nạp nhanh schema.sql & seed.sql vào MySQL qua mysql2
 │
+├── 📂 mobile/                     # Đóng gói app Mobile iOS bằng Capacitor (chế độ Khách hàng)
 ├── docker-compose.yml             # Khởi chạy trọn bộ 3 container: frontend + backend + db
 └── package.json                   # Scripts tiện ích cho monorepo & Docker
 ```

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { useApp } from '../context/AppContext';
+import { useApp, IS_MOBILE_APP } from '../context/AppContext';
+import { getServerUrl, setServerUrl, checkServerHealth } from '../services/orderApi';
 import {
   User,
   Phone,
@@ -53,6 +54,60 @@ export default function ProfileView() {
   const [oldPass, setOldPass] = useState('');
   const [newPass, setNewPass] = useState('');
 
+  // Cấu hình địa chỉ Server Wi-Fi (chỉ dùng trên bản Mobile App)
+  const [serverInput, setServerInput] = useState(() => getServerUrl());
+  const [serverChecking, setServerChecking] = useState(false);
+
+  const handleSaveServerUrl = async (e) => {
+    e.preventDefault();
+    const saved = setServerUrl(serverInput);
+    setServerInput(saved);
+    setServerChecking(true);
+    const ok = await checkServerHealth(saved);
+    setServerChecking(false);
+    if (ok) {
+      showToast(`Đã kết nối Server: ${saved}`);
+    } else {
+      showToast(`Đã lưu ${saved}, nhưng chưa thấy Backend phản hồi`, 'error');
+    }
+  };
+
+  const renderMobileServerBox = () =>
+    IS_MOBILE_APP ? (
+      <form
+        onSubmit={handleSaveServerUrl}
+        className="bg-white p-5 rounded-3xl border border-stone-200 shadow-xs space-y-3 text-left"
+      >
+        <div className="flex items-center justify-between">
+          <span className="text-xs font-black text-stone-900">
+            Kết nối Server Laptop (Wi-Fi)
+          </span>
+          <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-orange-50 text-orange-600">
+            Mobile Sync
+          </span>
+        </div>
+        <p className="text-[11px] text-stone-500">
+          Nhập IP máy tính chạy Backend (vd: <code className="text-orange-600">http://192.168.31.239:5000</code>) để đồng bộ đơn hàng với Web Admin.
+        </p>
+        <div className="flex gap-2">
+          <input
+            type="text"
+            value={serverInput}
+            onChange={(e) => setServerInput(e.target.value)}
+            placeholder="http://192.168.1.x:5000"
+            className="flex-1 min-w-0 px-3 py-2 bg-stone-50 border border-stone-200 rounded-xl text-xs outline-none focus:border-orange-500"
+          />
+          <button
+            type="submit"
+            disabled={serverChecking}
+            className="px-3.5 py-2 bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold rounded-xl shrink-0"
+          >
+            {serverChecking ? 'Đang thử...' : 'Lưu & Thử'}
+          </button>
+        </div>
+      </form>
+    ) : null;
+
   const handleSaveInfo = (e) => {
     e.preventDefault();
     updateProfile({
@@ -98,20 +153,23 @@ export default function ProfileView() {
 
   if (!user || user.role === 'guest' || user.id === 'GUEST') {
     return (
-      <div className="max-w-md mx-auto my-12 bg-white p-8 rounded-3xl border border-stone-100 shadow-sm text-center space-y-4">
-        <div className="w-16 h-16 rounded-2xl bg-orange-100 text-orange-600 mx-auto flex items-center justify-center">
-          <User className="w-8 h-8" />
+      <div className="max-w-md mx-auto my-8 space-y-4">
+        <div className="bg-white p-8 rounded-3xl border border-stone-100 shadow-sm text-center space-y-4">
+          <div className="w-16 h-16 rounded-2xl bg-orange-100 text-orange-600 mx-auto flex items-center justify-center">
+            <User className="w-8 h-8" />
+          </div>
+          <h2 className="text-lg font-black text-stone-900">Tài Khoản & Hồ Sơ</h2>
+          <p className="text-xs text-stone-500 leading-relaxed">
+            Bạn chưa đăng nhập. Vui lòng đăng nhập để xem thông tin cá nhân, tích lũy điểm thưởng và theo dõi lịch sử đơn hàng của bạn.
+          </p>
+          <button
+            onClick={() => setIsAuthModalOpen(true)}
+            className="w-full py-3 bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white font-black text-xs rounded-xl shadow-md transition cursor-pointer active:scale-95"
+          >
+            Đăng Nhập / Đăng Ký Ngay
+          </button>
         </div>
-        <h2 className="text-lg font-black text-stone-900">Tài Khoản & Hồ Sơ</h2>
-        <p className="text-xs text-stone-500 leading-relaxed">
-          Bạn chưa đăng nhập. Vui lòng đăng nhập để xem thông tin cá nhân, tích lũy điểm thưởng và theo dõi lịch sử đơn hàng của bạn.
-        </p>
-        <button
-          onClick={() => setIsAuthModalOpen(true)}
-          className="w-full py-3 bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white font-black text-xs rounded-xl shadow-md transition cursor-pointer active:scale-95"
-        >
-          Đăng Nhập / Đăng Ký Ngay
-        </button>
+        {renderMobileServerBox()}
       </div>
     );
   }
@@ -369,6 +427,7 @@ export default function ProfileView() {
           </div>
         </div>
       </div>
+      {renderMobileServerBox()}
     </div>
   );
 }

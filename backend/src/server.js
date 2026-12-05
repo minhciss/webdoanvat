@@ -35,11 +35,12 @@ app.use('/api', apiRoutes);
 app.use(notFound);
 app.use(errorHandler);
 
-// Start Server
+// Start Server (lắng nghe 0.0.0.0 để điện thoại cùng Wi-Fi & Docker đều kết nối được)
 const PORT = config.port;
-app.listen(PORT, async () => {
+app.listen(PORT, '0.0.0.0', async () => {
   const dbHealth = await checkDatabaseHealth();
   console.log(`🚀 ĂnVặtPro Backend Server đang chạy tại http://localhost:${PORT}`);
+  console.log(`📌 Health check: http://localhost:${PORT}/api/health`);
   if (dbHealth.connected) {
     console.log(`🗄️  Đã kết nối thành công MySQL database: ${dbHealth.database}`);
   } else {

@@ -1,0 +1,19 @@
+{
+  "name": "anvatpro-mobile",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Đóng gói ứng dụng iOS (Capacitor) tách riêng cho ĂnVặtPro",
+  "type": "module",
+  "scripts": {
+    "prepare:web": "node scripts/prepare-web.mjs",
+    "sync:ios": "npm run prepare:web && npx cap sync ios",
+    "cap:open:ios": "npx cap open ios"
+  },
+  "dependencies": {
+    "@capacitor/core": "^7.2.0",
+    "@capacitor/ios": "^7.2.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.2.0"
+  }
+}

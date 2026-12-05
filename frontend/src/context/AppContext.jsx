@@ -10,10 +10,14 @@ import {
 
 const AppContext = createContext();
 
+// Cờ nhận biết đang chạy bản đóng gói Mobile (chỉ hiển thị cho Khách hàng, ẩn Admin)
+export const IS_MOBILE_APP = import.meta.env.VITE_MOBILE_APP === 'true';
+
+// Helper to parse current URL hash into viewMode and active tabs
 export const parseHashRoute = (hashString) => {
   const hash = hashString || (typeof window !== 'undefined' ? window.location.hash : '') || '#home';
 
-  if (hash.startsWith('#admin')) {
+  if (hash.startsWith('#admin') && !IS_MOBILE_APP) {
     const tab = hash.replace('#admin-', '').trim() || 'dashboard';
     const validAdminTabs = [
       'dashboard',

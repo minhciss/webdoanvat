@@ -153,7 +153,7 @@ export default function HomeView({
       </section>
 
       {/* 5. Special Combo Banner Section */}
-      <section className="bg-slate-900 text-white p-6 rounded-xl shadow-sm space-y-5">
+      <section className="bg-slate-900 text-white p-4 sm:p-6 rounded-xl shadow-sm space-y-5 overflow-hidden">
         <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
           <div>
             <span className="bg-orange-600 text-white text-[10px] font-bold px-2 py-0.5 rounded uppercase tracking-wider">
@@ -176,11 +176,11 @@ export default function HomeView({
           </button>
         </div>
 
-        <div className="grid sm:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           {comboProducts.map((product) => (
             <div
               key={product.id}
-              className="bg-slate-800 p-3.5 rounded-lg border border-slate-700 flex items-center gap-3.5 hover:bg-slate-750 transition"
+              className="bg-slate-800 p-3.5 rounded-lg border border-slate-700 flex items-center gap-3.5 hover:bg-slate-750 transition min-w-0 overflow-hidden"
             >
               <img
                 src={product.image}

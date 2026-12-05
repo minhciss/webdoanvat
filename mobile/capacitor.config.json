@@ -1,0 +1,8 @@
+{
+  "appId": "com.anvatpro.app",
+  "appName": "ĂnVặtPro",
+  "webDir": "www",
+  "ios": {
+    "contentInset": "automatic"
+  }
+}

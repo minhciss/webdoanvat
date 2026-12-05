@@ -1,4 +1,20 @@
-const API_BASE = (import.meta.env?.VITE_API_URL || '/api').replace(/\/$/, '');
+function getApiBase() {
+  if (import.meta.env?.VITE_API_URL) {
+    return import.meta.env.VITE_API_URL.replace(/\/$/, '');
+  }
+  if (import.meta.env?.VITE_MOBILE_APP === 'true') {
+    try {
+      const saved = localStorage.getItem('anvat_server_url');
+      if (saved && saved.trim()) {
+        return `${saved.trim().replace(/\/+$/, '')}/api`;
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return 'http://192.168.31.239:5000/api';
+  }
+  return '/api';
+}
 
 const TOKEN_KEY = 'anvat_token';
 
@@ -34,7 +50,7 @@ async function request(path, options = {}) {
 
   let response;
   try {
-    response = await fetch(`${API_BASE}${path}`, {
+    response = await fetch(`${getApiBase()}${path}`, {
       ...options,
       headers,
     });
